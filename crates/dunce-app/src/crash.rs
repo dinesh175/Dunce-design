@@ -9,7 +9,7 @@ use std::path::{Path, PathBuf};
 const MAX_LOG_BYTES: u64 = 512 * 1024;
 
 pub fn log_path() -> PathBuf {
-    dirs::data_local_dir().unwrap_or_else(std::env::temp_dir).join(dunce_library::APP_DATA_DIR).join("crash.log")
+    dirs::data_local_dir().unwrap_or_else(dunce_platform::temp_dir).join(dunce_library::APP_DATA_DIR).join("crash.log")
 }
 
 /// Chains a hook that writes the report before the default one prints it.
@@ -29,7 +29,7 @@ pub fn payload_message(payload: &(dyn Any + Send)) -> String {
 }
 
 fn report(message: &str, location: Option<&str>, backtrace: &str) -> String {
-    let secs = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
+    let secs = dunce_platform::time::SystemTime::now().duration_since(dunce_platform::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
     let thread = std::thread::current();
     format!(
         "=== Dunce Design {} crash (unix time {secs}) ===\nos: {} {}\nthread: {}\npanic: {message}\nat: {}\nbacktrace:\n{backtrace}\n",
@@ -45,13 +45,13 @@ fn report(message: &str, location: Option<&str>, backtrace: &str) -> String {
 /// panic hook.
 fn write_report(path: &Path, text: &str) {
     if let Some(dir) = path.parent() {
-        let _ = std::fs::create_dir_all(dir);
+        let _ = dunce_platform::fs::create_dir_all(dir);
     }
-    if std::fs::metadata(path).is_ok_and(|m| m.len() + text.len() as u64 > MAX_LOG_BYTES) {
-        let _ = std::fs::write(path, text);
+    if dunce_platform::fs::metadata(path).is_ok_and(|m| m.len() + text.len() as u64 > MAX_LOG_BYTES) {
+        let _ = dunce_platform::fs::write(path, text);
         return;
     }
-    if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(path) {
+    if let Ok(mut f) = dunce_platform::fs::OpenOptions::new().create(true).append(true).open(path) {
         let _ = f.write_all(text.as_bytes());
     }
 }
@@ -70,17 +70,17 @@ mod tests {
 
     #[test]
     fn reports_append_and_stay_bounded() {
-        let dir = std::env::temp_dir().join(format!("dunce_crash_test_{}", std::process::id()));
+        let dir = dunce_platform::temp_dir().join(format!("dunce_crash_test_{}", dunce_platform::process_id()));
         let path = dir.join("crash.log");
         let first = report("first", Some("a.rs:1:1"), "bt");
         assert!(first.contains("panic: first") && first.contains("at: a.rs:1:1") && first.contains(crate::VERSION));
         write_report(&path, &first);
         write_report(&path, &report("second", None, "bt"));
-        let text = std::fs::read_to_string(&path).unwrap();
+        let text = dunce_platform::fs::read_to_string(&path).unwrap();
         assert!(text.contains("panic: first") && text.contains("panic: second"));
         // A report that would push the log past the cap starts it over.
         write_report(&path, &"x".repeat(MAX_LOG_BYTES as usize));
-        assert!(!std::fs::read_to_string(&path).unwrap().contains("panic: first"));
-        std::fs::remove_dir_all(dir).ok();
+        assert!(!dunce_platform::fs::read_to_string(&path).unwrap().contains("panic: first"));
+        dunce_platform::fs::remove_dir_all(dir).ok();
     }
 }

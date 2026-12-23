@@ -13,8 +13,8 @@ impl TmpDir {
     fn new() -> Self {
         static N: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
         let n = N.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
-        let p = std::env::temp_dir().join(format!("dunce_home_ui_{}_{n}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&p);
+        let p = dunce_platform::temp_dir().join(format!("dunce_home_ui_{}_{n}", dunce_platform::process_id()));
+        let _ = dunce_platform::fs::remove_dir_all(&p);
         Self(p)
     }
 }
@@ -22,7 +22,7 @@ impl TmpDir {
 impl Drop for TmpDir {
     fn drop(&mut self) {
         // The thumbnail thread may still be writing; ignore failures.
-        let _ = std::fs::remove_dir_all(&self.0);
+        let _ = dunce_platform::fs::remove_dir_all(&self.0);
     }
 }
 
@@ -326,11 +326,11 @@ fn unchanged_documents_are_never_rewritten_by_autosave() {
 #[test]
 fn external_files_keep_their_name_and_offer_save_to_library() {
     let dir = TmpDir::new();
-    std::fs::create_dir_all(&dir.0).unwrap();
+    dunce_platform::fs::create_dir_all(&dir.0).unwrap();
     let ext = dir.0.join("outside.dunce");
     let mut d = Document::new("Outside");
     d.add_page("P");
-    std::fs::write(&ext, d.to_json().unwrap()).unwrap();
+    dunce_platform::fs::write(&ext, d.to_json().unwrap()).unwrap();
     let mut s = Sim::with(Options { file: Some(ext.clone()), library: Some(dir.0.join("lib")), ..Default::default() });
     assert!(s.app().home.is_none(), "a file argument opens the editor");
     assert!(s.app().lib_file.is_none());
@@ -350,7 +350,8 @@ fn external_files_keep_their_name_and_offer_save_to_library() {
 fn importing_a_file_adds_it_to_the_project() {
     let (mut s, d) = home_sim();
     let svg = d.0.join("logo.svg");
-    std::fs::write(&svg, r##"<svg xmlns="http://www.w3.org/2000/svg" width="8" height="8"><rect width="8" height="8" fill="#f00"/></svg>"##).unwrap();
+    dunce_platform::fs::write(&svg, r##"<svg xmlns="http://www.w3.org/2000/svg" width="8" height="8"><rect width="8" height="8" fill="#f00"/></svg>"##)
+        .unwrap();
     let p = lib(&s).list_projects()[0].id.clone();
     assert_eq!(s.shell.app.import_into_library(&[svg], &p, None), 1);
     s.frame(vec![]);

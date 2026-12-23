@@ -418,8 +418,8 @@ impl App {
 }
 
 fn path_outside_library(root: &std::path::Path, path: &std::path::Path) -> bool {
-    let Ok(path) = path.canonicalize() else { return true };
-    let Ok(root) = root.canonicalize() else { return true };
+    let Ok(path) = dunce_platform::fs::canonicalize(path) else { return true };
+    let Ok(root) = dunce_platform::fs::canonicalize(root) else { return true };
     !path.starts_with(root)
 }
 
@@ -440,7 +440,7 @@ fn shared_file_name(name: &str, source: &std::path::Path) -> String {
 }
 
 fn short_hash(source: &std::path::Path) -> String {
-    let key = source.canonicalize().unwrap_or_else(|_| source.to_path_buf());
+    let key = dunce_platform::fs::canonicalize(source).unwrap_or_else(|_| source.to_path_buf());
     let mut hash: u64 = 0xcbf29ce484222325;
     for byte in key.to_string_lossy().as_bytes() {
         hash ^= u64::from(*byte);
@@ -451,7 +451,7 @@ fn short_hash(source: &std::path::Path) -> String {
 
 fn write_shared(root: &std::path::Path, doc: &Document, source: &std::path::Path) -> Result<(), String> {
     let dir = root.join(dunce_library::SHARED_DIR);
-    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    dunce_platform::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
     let path = dir.join(format!("{}.dunce", shared_file_name(&doc.name, source)));
     let json = doc.to_json().map_err(|e| e.to_string())?;
     dunce_library::write_atomic(&path, json.as_bytes()).map_err(|e| e.to_string())

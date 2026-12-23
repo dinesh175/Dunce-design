@@ -52,7 +52,7 @@ struct Discovery {
 
 /// Where the discovery file lives: the per-user runtime dir on Linux, else the local data dir.
 pub fn default_dir() -> PathBuf {
-    dirs::runtime_dir().or_else(dirs::data_local_dir).unwrap_or_else(std::env::temp_dir).join(dunce_library::APP_DATA_DIR)
+    dirs::runtime_dir().or_else(dirs::data_local_dir).unwrap_or_else(dunce_platform::temp_dir).join(dunce_library::APP_DATA_DIR)
 }
 
 const JOIN: &str = "dunce://join/";
@@ -165,7 +165,7 @@ impl Instance {
         let listener = TcpListener::bind("127.0.0.1:0").map_err(|e| e.to_string())?;
         let port = listener.local_addr().map_err(|e| e.to_string())?.port();
         let token = uuid::Uuid::new_v4().simple().to_string();
-        write_discovery(dir, &Discovery { port, token: token.clone(), pid: std::process::id() })?;
+        write_discovery(dir, &Discovery { port, token: token.clone(), pid: dunce_platform::process_id() })?;
         let stopped = Arc::new(AtomicBool::new(false));
         let (flag, tok) = (stopped.clone(), token.clone());
         thread::Builder::new()
@@ -192,7 +192,7 @@ impl Drop for Instance {
         let _ = TcpStream::connect_timeout(&SocketAddr::from(([127, 0, 0, 1], self.port)), Duration::from_millis(200));
         // a newer editor may have replaced the file since
         if read_discovery(&self.dir).is_some_and(|d| d.token == self.token) {
-            let _ = std::fs::remove_file(self.dir.join(DISCOVERY_FILE));
+            let _ = dunce_platform::fs::remove_file(self.dir.join(DISCOVERY_FILE));
         }
     }
 }
@@ -218,13 +218,13 @@ fn serve(stream: TcpStream, token: &str, sink: &impl Fn(Open)) {
 }
 
 fn read_discovery(dir: &Path) -> Option<Discovery> {
-    serde_json::from_slice(&std::fs::read(dir.join(DISCOVERY_FILE)).ok()?).ok()
+    serde_json::from_slice(&dunce_platform::fs::read(dir.join(DISCOVERY_FILE)).ok()?).ok()
 }
 
 fn write_discovery(dir: &Path, d: &Discovery) -> Result<(), String> {
-    std::fs::create_dir_all(dir).map_err(|e| format!("Cannot create {}: {e}", dir.display()))?;
-    let tmp = dir.join(format!("{DISCOVERY_FILE}.{}.tmp", std::process::id()));
-    let mut o = std::fs::OpenOptions::new();
+    dunce_platform::fs::create_dir_all(dir).map_err(|e| format!("Cannot create {}: {e}", dir.display()))?;
+    let tmp = dir.join(format!("{DISCOVERY_FILE}.{}.tmp", dunce_platform::process_id()));
+    let mut o = dunce_platform::fs::OpenOptions::new();
     o.write(true).create(true).truncate(true);
     #[cfg(unix)]
     {
@@ -235,10 +235,10 @@ fn write_discovery(dir: &Path, d: &Discovery) -> Result<(), String> {
     let result = o
         .open(&tmp)
         .and_then(|mut f| f.write_all(&bytes))
-        .and_then(|()| std::fs::rename(&tmp, dir.join(DISCOVERY_FILE)))
+        .and_then(|()| dunce_platform::fs::rename(&tmp, dir.join(DISCOVERY_FILE)))
         .map_err(|e| format!("Cannot write {DISCOVERY_FILE}: {e}"));
     if result.is_err() {
-        let _ = std::fs::remove_file(&tmp);
+        let _ = dunce_platform::fs::remove_file(&tmp);
     }
     result
 }
@@ -276,8 +276,8 @@ mod tests {
     use super::*;
 
     fn tmp(name: &str) -> PathBuf {
-        let d = std::env::temp_dir().join(format!("dunce-instance-{name}-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&d);
+        let d = dunce_platform::temp_dir().join(format!("dunce-instance-{name}-{}", dunce_platform::process_id()));
+        let _ = dunce_platform::fs::remove_dir_all(&d);
         d
     }
 
@@ -308,7 +308,7 @@ mod tests {
         assert_eq!(parse_line("tok open-link dunce://open#frag", "tok"), Ok(Request::Open(Open::Link("dunce://open#frag".into()))));
         assert_eq!(parse_line("tok open-link dunce://openx", "tok"), Err("not a Dunce Design link"));
         assert!(!valid_link("dunce://"));
-        let abs = std::env::temp_dir().join("a b.dunce");
+        let abs = dunce_platform::temp_dir().join("a b.dunce");
         assert_eq!(parse_line(&format!("tok open-file {}", abs.display()), "tok"), Ok(Request::Open(Open::File(abs))));
         assert_eq!(parse_line("tok open-file relative.dunce", "tok"), Err("not an absolute path"));
     }
@@ -341,7 +341,7 @@ mod tests {
         let link = Open::Link("dunce://join/abc".into());
         assert!(forward(&dir, &link));
         assert_eq!(rx.recv_timeout(Duration::from_secs(2)).unwrap(), link);
-        let file = Open::File(std::env::temp_dir().join("x.dunce"));
+        let file = Open::File(dunce_platform::temp_dir().join("x.dunce"));
         assert!(forward(&dir, &file));
         assert_eq!(rx.recv_timeout(Duration::from_secs(2)).unwrap(), file);
         let open = Open::Link("dunce://open".into());

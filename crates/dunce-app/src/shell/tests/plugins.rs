@@ -3,7 +3,7 @@ use super::*;
 #[test]
 fn plugin_install_form_rejects_figma_links_and_blocks_editor_shortcuts() {
     let mut s = Sim::with(Options { select: Some("Card".into()), ..Default::default() });
-    s.shell.app.plugins.root = Some(std::env::temp_dir().join("dunce-plugin-ui-empty"));
+    s.shell.app.plugins.root = Some(dunce_platform::temp_dir().join("dunce-plugin-ui-empty"));
     let ctx = s.ctx.clone();
     crate::panels::menus::run(&mut s.shell.app, &ctx, crate::panels::menus::Action::Plugins);
     s.frame(vec![]);
@@ -161,16 +161,16 @@ fn plugin_loopback_request_inserts_in_editor_and_stop_revokes_session() {
     let url = plugin_runtime_fixture(&mut s);
     let request_url = url.clone();
     let (send, receive) = std::sync::mpsc::channel();
-    let worker = std::thread::spawn(move || {
+    let worker = dunce_platform::thread::spawn(move || {
         send.send(plugin_http_insert(&request_url)).unwrap();
     });
-    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(8);
+    let deadline = dunce_platform::time::Instant::now() + std::time::Duration::from_secs(8);
     let response = loop {
         s.frame(vec![]);
         if let Ok(response) = receive.try_recv() {
             break response.unwrap();
         }
-        assert!(std::time::Instant::now() < deadline, "Plugin request did not complete");
+        assert!(dunce_platform::time::Instant::now() < deadline, "Plugin request did not complete");
         std::thread::sleep(std::time::Duration::from_millis(5));
     };
     worker.join().unwrap();

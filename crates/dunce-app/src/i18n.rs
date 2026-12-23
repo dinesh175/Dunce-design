@@ -298,13 +298,13 @@ mod tests {
 
     #[test]
     fn saved_choice_wins_over_the_environment() {
-        let dir = std::env::temp_dir().join(format!("dunce-i18n-{}", std::process::id()));
-        std::fs::create_dir_all(&dir).unwrap();
+        let dir = dunce_platform::temp_dir().join(format!("dunce-i18n-{}", dunce_platform::process_id()));
+        dunce_platform::fs::create_dir_all(&dir).unwrap();
         assert_eq!(startup(Some(&dir), false), Lang::En, "nothing saved, environment ignored");
         crate::comments::settings::save_string(&dir, SETTING, "zh-CN").unwrap();
         assert_eq!(startup(Some(&dir), false), Lang::ZhCn);
         assert_eq!(startup(None, false), Lang::En);
-        let _ = std::fs::remove_dir_all(&dir);
+        let _ = dunce_platform::fs::remove_dir_all(&dir);
     }
 
     #[test]

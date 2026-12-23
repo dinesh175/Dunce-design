@@ -144,7 +144,7 @@ impl App {
         let (sender, receiver) = mpsc::channel();
         self.updater.receiver = Some(receiver);
         let ctx = ctx.clone();
-        std::thread::spawn(move || {
+        dunce_platform::thread::spawn(move || {
             let _ = sender.send(fetch_listing().and_then(|json| newest(&json, crate::VERSION)));
             ctx.request_repaint();
         });
@@ -351,8 +351,18 @@ fn fetch_listing() -> Result<Vec<u8>, String> {
 fn fetch(source: &str) -> Result<Vec<u8>, String> {
     if !source.starts_with("http://") && !source.starts_with("https://") {
         let path = source.strip_prefix("file://").unwrap_or(source);
-        return std::fs::read(path).map_err(|e| format!("cannot read {path}: {e}"));
+        return dunce_platform::fs::read(path).map_err(|e| format!("cannot read {path}: {e}"));
     }
+    fetch_url(source)
+}
+
+#[cfg(target_arch = "wasm32")]
+fn fetch_url(_source: &str) -> Result<Vec<u8>, String> {
+    Err("reload the page to get the newest version".into())
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+fn fetch_url(source: &str) -> Result<Vec<u8>, String> {
     // a plain-http source is a local test server: no proxy (ureq ignores NO_PROXY)
     let tls = source.starts_with("https://");
     let agent = ureq::AgentBuilder::new()
@@ -527,11 +537,11 @@ mod tests {
 
     #[test]
     fn the_endpoint_override_reads_a_file() {
-        let path = std::env::temp_dir().join(format!("dunce_updater_{}.json", std::process::id()));
-        std::fs::write(&path, FIXTURE).unwrap();
+        let path = dunce_platform::temp_dir().join(format!("dunce_updater_{}.json", dunce_platform::process_id()));
+        dunce_platform::fs::write(&path, FIXTURE).unwrap();
         assert_eq!(fetch(path.to_str().unwrap()).unwrap(), FIXTURE);
         assert_eq!(fetch(&format!("file://{}", path.display())).unwrap(), FIXTURE);
-        let _ = std::fs::remove_file(&path);
+        let _ = dunce_platform::fs::remove_file(&path);
         assert!(fetch(path.to_str().unwrap()).unwrap_err().starts_with("cannot read"));
     }
 
@@ -540,7 +550,7 @@ mod tests {
         use std::io::{BufRead, Write};
         let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
         let url = format!("http://{}/releases.json", listener.local_addr().unwrap());
-        let server = std::thread::spawn(move || {
+        let server = dunce_platform::thread::spawn(move || {
             let (stream, _) = listener.accept().unwrap();
             let head: Vec<String> = std::io::BufReader::new(&stream).lines().map_while(Result::ok).take_while(|l| !l.is_empty()).collect();
             write!(&stream, "HTTP/1.1 {status}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n", body.len()).unwrap();

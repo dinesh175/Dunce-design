@@ -1,12 +1,14 @@
 //! Native plugin bundle storage. Installation never evaluates downloaded code.
+use dunce_platform::{
+    fs,
+    time::{Duration, SystemTime, UNIX_EPOCH},
+};
 use serde::{Deserialize, Serialize};
 use std::{
     collections::{BTreeMap, BTreeSet},
-    fs,
     io::{Read, Write},
     path::{Path, PathBuf},
     sync::atomic::{AtomicU64, Ordering},
-    time::{Duration, SystemTime, UNIX_EPOCH},
 };
 use url::Url;
 
@@ -305,6 +307,12 @@ pub fn load_bundle(root: &Path, plugin: &InstalledPlugin) -> Result<Bundle, Stri
     Ok(Bundle { plugin, panel: manifest.panel.expect("validated panel"), files, network: manifest.network })
 }
 
+#[cfg(target_arch = "wasm32")]
+pub fn install(_root: &Path, _input: &str) -> Result<InstalledPlugin, String> {
+    Err("Plugins run in the desktop app only.".into())
+}
+
+#[cfg(not(target_arch = "wasm32"))]
 pub fn install(root: &Path, input: &str) -> Result<InstalledPlugin, String> {
     let agent = ureq::AgentBuilder::new()
         .timeout_connect(Duration::from_secs(10))
@@ -353,7 +361,7 @@ fn install_with(root: &Path, input: &str, mut fetch: impl FnMut(&str) -> Result<
     validate_manifest(&manifest)?;
     let plugins = root.join("plugins");
     let destination = bundle_directory(root, &manifest.id, &manifest.version);
-    if destination.exists() {
+    if dunce_platform::fs::exists(&destination) {
         return Err(format!("{} {} is already installed.", manifest.name, manifest.version));
     }
     let base = manifest_url.strip_suffix("manifest.json").expect("validated manifest URL");
@@ -392,7 +400,7 @@ fn install_with(root: &Path, input: &str, mut fetch: impl FnMut(&str) -> Result<
         installed_at: SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default().as_secs(),
     };
     fs::create_dir_all(&plugins).map_err(|e| format!("Cannot create plugin storage: {e}"))?;
-    let temporary = plugins.join(format!(".install-{}-{}-{}", std::process::id(), installed.installed_at, NEXT_TEMP.fetch_add(1, Ordering::Relaxed)));
+    let temporary = plugins.join(format!(".install-{}-{}-{}", dunce_platform::process_id(), installed.installed_at, NEXT_TEMP.fetch_add(1, Ordering::Relaxed)));
     fs::create_dir(&temporary).map_err(|e| format!("Cannot create temporary plugin directory: {e}"))?;
     let result = (|| -> Result<(), String> {
         for (path, content) in &assets {
@@ -404,7 +412,7 @@ fn install_with(root: &Path, input: &str, mut fetch: impl FnMut(&str) -> Result<
         write_synced(&temporary.join("manifest.json"), &bytes)?;
         write_synced(&temporary.join("installed.json"), &serde_json::to_vec_pretty(&installed).map_err(|e| e.to_string())?)?;
         // Destination bundles are always nonempty; rename cannot replace an existing install.
-        if destination.exists() {
+        if dunce_platform::fs::exists(&destination) {
             return Err("This plugin version is already installed.".into());
         }
         fs::rename(&temporary, &destination).map_err(|e| format!("Cannot finish plugin installation: {e}"))?;
@@ -424,7 +432,7 @@ fn write_synced(path: &Path, bytes: &[u8]) -> Result<(), String> {
 
 pub fn list(root: &Path) -> Result<Vec<InstalledPlugin>, String> {
     let plugins = root.join("plugins");
-    if !plugins.exists() {
+    if !dunce_platform::fs::exists(&plugins) {
         return Ok(Vec::new());
     }
     let mut installed = Vec::new();
@@ -455,7 +463,7 @@ mod tests {
         br#"{"schema_version":1,"id":"hello","name":"Hello","version":"1.0.0","license":"MIT","main":"dist/main.js","permissions":[]}"#.to_vec()
     }
     fn root() -> std::path::PathBuf {
-        std::env::temp_dir().join(format!("dunce-plugins-test-{}-{}", std::process::id(), NEXT_TEMP.fetch_add(1, Ordering::Relaxed)))
+        dunce_platform::temp_dir().join(format!("dunce-plugins-test-{}-{}", dunce_platform::process_id(), NEXT_TEMP.fetch_add(1, Ordering::Relaxed)))
     }
     #[test]
     fn only_native_repository_manifests_are_accepted() {

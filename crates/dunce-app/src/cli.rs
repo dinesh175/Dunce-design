@@ -263,7 +263,7 @@ pub fn parse(args: impl IntoIterator<Item = String>) -> Result<Options, String> 
                 if o.file.is_some() {
                     return Err("only one file can be opened".into());
                 }
-                o.file = Some(url::Url::parse(s).ok().and_then(|u| u.to_file_path().ok()).ok_or_else(|| format!("invalid file URL {s}"))?);
+                o.file = Some(file_of_url(s).ok_or_else(|| format!("invalid file URL {s}"))?);
             }
             _ => {
                 if o.file.is_some() {
@@ -284,6 +284,15 @@ pub fn parse(args: impl IntoIterator<Item = String>) -> Result<Options, String> 
         return Err("--export-animation needs --out PATH".into());
     }
     Ok(o)
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+fn file_of_url(s: &str) -> Option<PathBuf> {
+    url::Url::parse(s).ok().and_then(|u| u.to_file_path().ok())
+}
+#[cfg(target_arch = "wasm32")]
+fn file_of_url(_: &str) -> Option<PathBuf> {
+    None
 }
 
 pub const USAGE: &str = "usage: dunce [FILE|dunce://join/LINK|dunce://open] [--screenshot OUT.png] [--size WxH] [--scale FACTOR] [--select LAYER|none] [--menu main|main/File|shape|palette] [--panel a11y|bulk-rename|interaction|present-variables|variables|variables-floating|libraries|picker|picker-page|fill-d9|picker-gradient|effects-menu|stroke-settings|type-details|effect-noise|effect-texture|effect-glass|version-history|dev-annotate|dev-compare|motion-inspector|motion-easing|motion-library|motion-clip|updater|updater-banner|share|collab|ai-settings|ai-generate|ai-edit|ai-running]\n               [--zoom PERCENT] [--rulers] [--grid] [--gpu] [--bridge] [--home] [--library DIR] [--layout-grid grid|columns|rows] [--edit-text LAYER [--select-text START-END]]\n  FILE  .fig, .pen (Pencil), .json (Figma REST or native), .svg or .dunce; without a file the projects home screen opens

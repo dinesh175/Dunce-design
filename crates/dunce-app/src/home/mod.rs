@@ -418,6 +418,7 @@ pub fn apply(app: &mut App, act: Act) {
             changed = false;
         }
         Act::Open(id) => app.open_library_file(&id),
+        Act::OpenWindow(_) if dunce_platform::WEB => app.show_toast("In a browser the editor runs in one tab", true),
         Act::OpenWindow(id) => {
             let exe = std::env::current_exe();
             match exe.and_then(|e| std::process::Command::new(e).arg("--library").arg(lib.root()).arg("--open-id").arg(&id).spawn()) {
@@ -441,27 +442,14 @@ pub fn apply(app: &mut App, act: Act) {
         }
         Act::JoinSession => app.open_join(None),
         Act::Import => {
-            let paths = rfd::FileDialog::new()
+            let dialog = dunce_platform::dialog::FileDialog::new()
                 .add_filter("Design files", &["fig", "pen", "json", "svg", "dunce", "desigma"])
                 .add_filter("Figma file", &["fig"])
                 .add_filter("Pencil file", &["pen"])
                 .add_filter("SVG", &["svg"])
                 .add_filter("JSON", &["json"])
-                .add_filter("Dunce Design", &["dunce", "desigma"])
-                .pick_files();
-            if let Some(paths) = paths {
-                let target = match app.home_target() {
-                    Some(t) => Some(t),
-                    None => app.home.as_ref().and_then(|h| h.snap.projects.first().map(|p| (p.id.clone(), None))),
-                };
-                let target = match target {
-                    Some(t) => Some(t),
-                    None => ok(app, lib.create_project("My project")).map(|p| (p.id, None)),
-                };
-                if let Some((p, f)) = target {
-                    app.import_into_library(&paths, &p, f.as_deref());
-                }
-            }
+                .add_filter("Dunce Design", &["dunce", "desigma"]);
+            dunce_platform::dialog::request(crate::picks::IMPORT, dialog, true);
         }
         Act::EditProfile => app.ask_author_name(),
         Act::NewOrganization => app.dialog = Some(Dialog::prompt(Intent::NewOrganization, "New organization", "", "Create")),
@@ -569,11 +557,33 @@ pub fn apply(app: &mut App, act: Act) {
     }
 }
 
+/// Imports files into the project that is open on the home screen, else the first one, else a new one.
+pub fn import(app: &mut App, paths: &[std::path::PathBuf]) {
+    let Some(lib) = app.lib.clone() else { return };
+    let target = match app.home_target() {
+        Some(t) => Some(t),
+        None => lib.list_projects().first().map(|p| (p.id.clone(), None)),
+    };
+    let target = match target {
+        Some(t) => Some(t),
+        None => match lib.create_project("My project") {
+            Ok(p) => Some((p.id, None)),
+            Err(e) => {
+                app.show_toast(e.to_string(), true);
+                None
+            }
+        },
+    };
+    if let Some((p, f)) = target {
+        app.import_into_library(paths, &p, f.as_deref());
+    }
+}
+
 /// Opens a folder in the system file manager.
 pub fn reveal(dir: &std::path::Path) -> Result<(), String> {
     #[cfg(feature = "open-url")]
     {
-        open::that(dir).map_err(|e| format!("Cannot open {}: {e}", dir.display()))
+        crate::sysopen::that(dir).map_err(|e| format!("Cannot open {}: {e}", dir.display()))
     }
     #[cfg(not(feature = "open-url"))]
     {
@@ -585,7 +595,7 @@ pub fn reveal(dir: &std::path::Path) -> Result<(), String> {
 pub fn open_link(url: &str) -> Result<(), String> {
     #[cfg(feature = "open-url")]
     {
-        open::that(url).map_err(|e| format!("Could not open link: {e}"))
+        crate::sysopen::that(url).map_err(|e| format!("Could not open link: {e}"))
     }
     #[cfg(not(feature = "open-url"))]
     {

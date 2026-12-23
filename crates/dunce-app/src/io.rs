@@ -34,25 +34,25 @@ fn load_unguarded(path: &Path) -> Result<(Document, Vec<String>), String> {
     let mut notes = Vec::new();
     let mut doc = match ext.as_str() {
         "fig" => {
-            let bytes = std::fs::read(path).map_err(|e| format!("Cannot read {}: {e}", path.display()))?;
+            let bytes = dunce_platform::fs::read(path).map_err(|e| format!("Cannot read {}: {e}", path.display()))?;
             dunce_fig::import_fig(&bytes).map_err(|e| format!("Cannot import .fig: {e}"))?
         }
         "pen" => {
-            let bytes = std::fs::read(path).map_err(|e| format!("Cannot read {}: {e}", path.display()))?;
+            let bytes = dunce_platform::fs::read(path).map_err(|e| format!("Cannot read {}: {e}", path.display()))?;
             let opts = dunce_pen::Options { base_dir: path.parent().map(Path::to_path_buf), ..Default::default() };
             let import = dunce_pen::import_with(&bytes, &opts).map_err(|e| format!("Cannot import .pen: {e}"))?;
             notes = import.warnings;
             import.document
         }
         "json" => {
-            let text = std::fs::read_to_string(path).map_err(|e| format!("Cannot read {}: {e}", path.display()))?;
+            let text = dunce_platform::fs::read_to_string(path).map_err(|e| format!("Cannot read {}: {e}", path.display()))?;
             match dunce_fig::import_rest_json(&text) {
                 Ok(d) => d,
                 Err(fig_err) => Document::from_json(&text).map_err(|e| format!("Not a Figma REST file ({fig_err}) nor a Dunce Design file ({e})"))?,
             }
         }
         "svg" => {
-            let text = std::fs::read_to_string(path).map_err(|e| format!("Cannot read {}: {e}", path.display()))?;
+            let text = dunce_platform::fs::read_to_string(path).map_err(|e| format!("Cannot read {}: {e}", path.display()))?;
             let name = path.file_stem().and_then(|s| s.to_str()).unwrap_or("svg");
             let mut doc = Document::new(name);
             let page = doc.add_page("Page 1");
@@ -61,7 +61,7 @@ fn load_unguarded(path: &Path) -> Result<(Document, Vec<String>), String> {
             doc
         }
         _ => {
-            let text = std::fs::read_to_string(path).map_err(|e| format!("Cannot read {}: {e}", path.display()))?;
+            let text = dunce_platform::fs::read_to_string(path).map_err(|e| format!("Cannot read {}: {e}", path.display()))?;
             Document::from_json(&text).map_err(|e| format!("Invalid Dunce Design file: {e}"))?
         }
     };
@@ -86,27 +86,28 @@ pub fn save_path(doc: &Document, path: &Path) -> Result<PathBuf, String> {
         p.set_extension(NATIVE_EXT);
     }
     let json = doc.to_json().map_err(|e| format!("Cannot serialize: {e}"))?;
-    std::fs::write(&p, json).map_err(|e| format!("Cannot write {}: {e}", p.display()))?;
+    dunce_platform::fs::write(&p, json).map_err(|e| format!("Cannot write {}: {e}", p.display()))?;
     Ok(p)
 }
 
-pub fn pick_open() -> Option<PathBuf> {
-    rfd::FileDialog::new()
+/// Shows the open dialog; `App::poll_picks` opens the answer.
+pub fn pick_open() {
+    let dialog = dunce_platform::dialog::FileDialog::new()
         .add_filter("Design files", &["fig", "pen", "json", "dunce", "desigma", "svg"])
         .add_filter("Figma file", &["fig"])
         .add_filter("Pencil file", &["pen"])
         .add_filter("SVG", &["svg"])
         .add_filter("JSON", &["json"])
-        .add_filter("Dunce Design", &[NATIVE_EXT, "desigma"])
-        .pick_file()
+        .add_filter("Dunce Design", &[NATIVE_EXT, "desigma"]);
+    dunce_platform::dialog::request(crate::picks::OPEN, dialog, false);
 }
 
 pub fn pick_save(default_name: &str) -> Option<PathBuf> {
-    rfd::FileDialog::new().add_filter("Dunce Design", &[NATIVE_EXT]).set_file_name(format!("{default_name}.{NATIVE_EXT}")).save_file()
+    dunce_platform::dialog::FileDialog::new().add_filter("Dunce Design", &[NATIVE_EXT]).set_file_name(format!("{default_name}.{NATIVE_EXT}")).save_file()
 }
 
 pub fn pick_export(default_name: &str) -> Option<PathBuf> {
-    rfd::FileDialog::new().add_filter("PNG", &["png"]).set_file_name(format!("{default_name}.png")).save_file()
+    dunce_platform::dialog::FileDialog::new().add_filter("PNG", &["png"]).set_file_name(format!("{default_name}.png")).save_file()
 }
 
 #[cfg(test)]
@@ -115,8 +116,8 @@ mod tests {
     use dunce_doc::{Node, Rect};
 
     fn tmp(name: &str) -> PathBuf {
-        let mut p = std::env::temp_dir();
-        p.push(format!("dunce_test_{}_{name}", std::process::id()));
+        let mut p = dunce_platform::temp_dir();
+        p.push(format!("dunce_test_{}_{name}", dunce_platform::process_id()));
         p
     }
 
@@ -131,7 +132,7 @@ mod tests {
         let back = load_path(&p).unwrap();
         assert_eq!(back.name, "Saved");
         assert_eq!(back.nodes.len(), 2);
-        std::fs::remove_file(p).ok();
+        dunce_platform::fs::remove_file(p).ok();
     }
 
     #[test]
@@ -139,27 +140,28 @@ mod tests {
         let mut d = Document::new("J");
         d.add_page("P");
         let p = tmp("b.json");
-        std::fs::write(&p, d.to_json().unwrap()).unwrap();
+        dunce_platform::fs::write(&p, d.to_json().unwrap()).unwrap();
         let back = load_path(&p).unwrap();
         assert_eq!(back.name, "J");
-        std::fs::remove_file(p).ok();
+        dunce_platform::fs::remove_file(p).ok();
     }
 
     #[test]
     fn errors_are_readable() {
         let p = tmp("c.dunce");
-        std::fs::write(&p, "not json").unwrap();
+        dunce_platform::fs::write(&p, "not json").unwrap();
         assert!(load_path(&p).unwrap_err().contains("Invalid Dunce Design file"));
-        std::fs::remove_file(p).ok();
+        dunce_platform::fs::remove_file(p).ok();
         assert!(load_path(Path::new("/definitely/missing.fig")).is_err());
     }
 
     #[test]
     fn svg_loads_as_a_document_named_after_the_file() {
         let p = tmp("icon.svg");
-        std::fs::write(&p, r##"<svg xmlns="http://www.w3.org/2000/svg" width="8" height="8"><rect width="8" height="8" fill="#f00"/></svg>"##).unwrap();
+        dunce_platform::fs::write(&p, r##"<svg xmlns="http://www.w3.org/2000/svg" width="8" height="8"><rect width="8" height="8" fill="#f00"/></svg>"##)
+            .unwrap();
         let d = load_path(&p).unwrap();
-        std::fs::remove_file(&p).ok();
+        dunce_platform::fs::remove_file(&p).ok();
         assert!(d.name.ends_with("icon"));
         assert_eq!(d.pages.len(), 1);
         let page = d.get(d.pages[0]).unwrap();
@@ -171,13 +173,13 @@ mod tests {
     #[test]
     fn pen_loads_with_notes_and_is_not_saved_back() {
         let p = tmp("design.pen");
-        std::fs::write(
+        dunce_platform::fs::write(
             &p,
             r##"{"version":"2.21","children":[{"id":"a","type":"frame","name":"Card","width":80,"height":40,"fill":"#FF0000","children":[{"id":"s","type":"script","width":10,"height":10}]}]}"##,
         )
         .unwrap();
         let (d, notes) = load_path_noted(&p).unwrap();
-        std::fs::remove_file(&p).ok();
+        dunce_platform::fs::remove_file(&p).ok();
         assert!(d.name.ends_with("design"));
         let page = d.get(d.pages[0]).unwrap();
         assert_eq!(page.children.len(), 1);
@@ -185,9 +187,9 @@ mod tests {
         assert_eq!(notes.len(), 1);
         assert!(notes[0].contains("script"));
         let bad = tmp("bad.pen");
-        std::fs::write(&bad, [0u8, 1, 2]).unwrap();
+        dunce_platform::fs::write(&bad, [0u8, 1, 2]).unwrap();
         assert!(load_path(&bad).unwrap_err().contains("Cannot import .pen"));
-        std::fs::remove_file(&bad).ok();
+        dunce_platform::fs::remove_file(&bad).ok();
     }
 
     #[test]

@@ -45,7 +45,7 @@ fn a_live_session_also_asks_before_opening_something() {
     for _ in 0..4 {
         s.frame(vec![]);
     }
-    s.shell.app.request_open(Open::File(std::env::temp_dir().join("x.dunce")));
+    s.shell.app.request_open(Open::File(dunce_platform::temp_dir().join("x.dunce")));
     assert!(s.app().pending_open.is_some());
     s.frame(vec![]);
     s.frame(vec![]);

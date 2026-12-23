@@ -20,8 +20,7 @@ open-url = ["dep:open"]
 video = ["dep:openh264"]
 
 [dependencies]
-open = { version = "5", optional = true }
-openh264 = { version = "0.9", optional = true }
+dunce-platform.workspace = true
 dunce-doc.workspace = true
 dunce-engine.workspace = true
 dunce-render.workspace = true
@@ -35,15 +34,12 @@ dunce-gpu.workspace = true
 dunce-mcp.workspace = true
 dunce-collab.workspace = true
 dunce-net.workspace = true
-arboard = "3"
 eframe = "0.35.0"
-rfd = "0.17.2"
 image = { workspace = true, features = ["jpeg", "webp"] }
 cosmic-text = "0.19.0"
 unicode-segmentation = "1"
 serde_json.workspace = true
 serde.workspace = true
-ureq = "2"
 semver = "1"
 sha2 = "0.11"
 # the portable Windows zip is unpacked in process (the same features dunce-fig uses)
@@ -55,6 +51,19 @@ roxmltree = "0.20"
 egui = "0.35"
 resvg = { version = "0.45", default-features = false }
 base64 = "0.22"
+
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+open = { version = "5", optional = true }
+openh264 = { version = "0.9", optional = true }
+ureq = "2"
+
+# The browser build (see docs/web.md).
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+uuid = { version = "1", features = ["js"] }
+wasm-bindgen = "0.2"
+web-sys = { version = "0.3", features = ["Document", "Element", "HtmlCanvasElement", "Window"] }
+# WebGL 2 for browsers without WebGPU
+wgpu = { version = "29", features = ["webgl"] }
 
 # Finder and browser opens arrive as Apple events (see src/macos.rs); the versions winit uses.
 [target.'cfg(target_os = "macos")'.dependencies]

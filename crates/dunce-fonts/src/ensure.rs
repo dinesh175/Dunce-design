@@ -92,7 +92,7 @@ mod tests {
     #[test]
     fn ensure_substitutes_and_reports_offline_failures() {
         let doc = doc_with(&[("SF Pro Text", 500, false), ("Inter", 700, false), ("Roboto", 400, false), ("Installed", 400, false)]);
-        let cache = FontCache::with_dir(std::env::temp_dir().join("dunce-fonts-ensure-none")).offline();
+        let cache = FontCache::with_dir(dunce_platform::temp_dir().join("dunce-fonts-ensure-none")).offline();
         let r = ensure_fonts_with(&doc, &cache, |f| f == "Installed");
         assert_eq!(r.bundled.len(), 2); // Inter + SF Pro Text -> Inter
         assert_eq!(r.skipped, vec![FontRequest::new("Installed", 400, false)]);

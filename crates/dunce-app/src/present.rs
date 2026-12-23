@@ -356,7 +356,7 @@ fn open_url(ctx: &Context, url: &str) -> Result<(), String> {
     #[cfg(feature = "open-url")]
     {
         let _ = ctx;
-        open::that(url.trim()).map_err(|e| format!("Could not open link: {e}"))
+        crate::sysopen::that(url.trim()).map_err(|e| format!("Could not open link: {e}"))
     }
     #[cfg(not(feature = "open-url"))]
     {

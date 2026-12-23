@@ -7,8 +7,8 @@
 //! digest it was told.
 
 use dunce_fonts::FontRequest;
+use dunce_platform::time::SystemTime;
 use std::path::PathBuf;
-use std::time::SystemTime;
 
 /// Largest font file shared with a guest.
 pub const MAX_FONT: usize = 20 * 1024 * 1024;
@@ -89,9 +89,9 @@ impl ImageCache {
     /// The bytes for `digest`, if cached and intact. Counts as a use.
     pub fn get(&self, digest: &str) -> Option<Vec<u8>> {
         let path = self.path(digest)?;
-        let bytes = std::fs::read(&path).ok()?;
+        let bytes = dunce_platform::fs::read(&path).ok()?;
         if self::digest(&bytes) != digest {
-            let _ = std::fs::remove_file(&path);
+            let _ = dunce_platform::fs::remove_file(&path);
             return None;
         }
         touch(&path);
@@ -105,7 +105,7 @@ impl ImageCache {
 
     #[cfg(test)]
     pub fn contains(&self, digest: &str) -> bool {
-        self.path(digest).is_some_and(|p| p.is_file())
+        self.path(digest).is_some_and(dunce_platform::fs::is_file)
     }
 
     /// Stores `bytes` under their `digest` (the caller has checked it) and trims the cache.
@@ -114,17 +114,17 @@ impl ImageCache {
         if bytes.is_empty() || bytes.len() as u64 > self.limit / 2 {
             return;
         }
-        if path.is_file() {
+        if dunce_platform::fs::is_file(&path) {
             touch(&path);
             return;
         }
-        if std::fs::create_dir_all(&self.dir).is_err() {
+        if dunce_platform::fs::create_dir_all(&self.dir).is_err() {
             return;
         }
         let total = self.total();
         let tmp = path.with_extension("part");
-        if std::fs::write(&tmp, bytes).is_err() || std::fs::rename(&tmp, &path).is_err() {
-            let _ = std::fs::remove_file(&tmp);
+        if dunce_platform::fs::write(&tmp, bytes).is_err() || dunce_platform::fs::rename(&tmp, &path).is_err() {
+            let _ = dunce_platform::fs::remove_file(&tmp);
             return;
         }
         self.total = Some(total + bytes.len() as u64);
@@ -142,7 +142,7 @@ impl ImageCache {
 
     /// `(path, size, last use)` of every cached file.
     fn entries(&self) -> Vec<(PathBuf, u64, SystemTime)> {
-        let Ok(dir) = std::fs::read_dir(&self.dir) else { return Vec::new() };
+        let Ok(dir) = dunce_platform::fs::read_dir(&self.dir) else { return Vec::new() };
         dir.filter_map(Result::ok)
             .filter_map(|e| {
                 let m = e.metadata().ok()?;
@@ -161,7 +161,7 @@ impl ImageCache {
             if total <= goal {
                 break;
             }
-            if path != keep && std::fs::remove_file(&path).is_ok() {
+            if path != keep && dunce_platform::fs::remove_file(&path).is_ok() {
                 total -= size;
             }
         }
@@ -171,7 +171,7 @@ impl ImageCache {
 
 /// Marks a cached file as just used (its mtime orders the eviction).
 fn touch(path: &std::path::Path) {
-    if let Ok(f) = std::fs::OpenOptions::new().write(true).open(path) {
+    if let Ok(f) = dunce_platform::fs::OpenOptions::new().write(true).open(path) {
         let _ = f.set_modified(SystemTime::now());
     }
 }
@@ -182,8 +182,8 @@ mod tests {
     use std::time::Duration;
 
     fn dir(name: &str) -> PathBuf {
-        let d = std::env::temp_dir().join(format!("dunce-img-cache-{}-{name}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&d);
+        let d = dunce_platform::temp_dir().join(format!("dunce-img-cache-{}-{name}", dunce_platform::process_id()));
+        let _ = dunce_platform::fs::remove_dir_all(&d);
         d
     }
 
@@ -200,7 +200,7 @@ mod tests {
         c.put(&d, b"png bytes");
         assert_eq!(c.get(&d).as_deref(), Some(&b"png bytes"[..]));
         // a damaged file is dropped, not served
-        std::fs::write(c.path(&d).unwrap(), b"tampered").unwrap();
+        dunce_platform::fs::write(c.path(&d).unwrap(), b"tampered").unwrap();
         assert!(c.get(&d).is_none() && !c.contains(&d));
         // names that are not digests never touch the disk
         assert!(c.get("../../etc/passwd").is_none());
@@ -216,7 +216,7 @@ mod tests {
         for (i, d) in ds.iter().take(3).enumerate() {
             c.put(d, &blob(i as u8));
             // distinct ages whatever the file system's clock granularity
-            let f = std::fs::OpenOptions::new().write(true).open(c.path(d).unwrap()).unwrap();
+            let f = dunce_platform::fs::OpenOptions::new().write(true).open(c.path(d).unwrap()).unwrap();
             f.set_modified(SystemTime::now() - Duration::from_secs(100 - i as u64 * 10)).unwrap();
         }
         // reading the oldest makes it the newest

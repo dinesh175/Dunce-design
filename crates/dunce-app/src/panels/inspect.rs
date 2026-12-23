@@ -253,8 +253,8 @@ pub(crate) fn download(app: &mut App, id: NodeId, asset: &Asset) {
         app.show_toast("Nothing to download", true);
         return;
     }
-    let Some(path) = rfd::FileDialog::new().add_filter(label, &[ext]).set_file_name(file).save_file() else { return };
-    match std::fs::write(&path, bytes) {
+    let Some(path) = dunce_platform::dialog::FileDialog::new().add_filter(label, &[ext]).set_file_name(file).save_file() else { return };
+    match dunce_platform::fs::write(&path, bytes) {
         Ok(()) => app.show_toast(format!("Saved {}", path.display()), false),
         Err(e) => app.show_toast(format!("Download failed: {e}"), true),
     }

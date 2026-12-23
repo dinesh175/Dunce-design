@@ -223,6 +223,7 @@ pub struct App {
     pub ai: crate::aiimg::AiState,
     /// Watching the open file for changes made by other programs (see `extwatch.rs`).
     pub ext_watch: Option<crate::extwatch::Watch>,
+    pub picks: crate::picks::Picks,
 }
 
 impl App {
@@ -286,6 +287,7 @@ impl App {
             pending_open: None,
             ai: Default::default(),
             ext_watch: None,
+            picks: Default::default(),
         }
     }
 

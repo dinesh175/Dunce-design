@@ -1,6 +1,8 @@
 // Release builds are a windowed app: double-clicking opens no command prompt. Debug builds stay
 // console programs. Tests keep the console too, so `cargo test --release` can still print.
 #![cfg_attr(all(windows, not(debug_assertions), not(test)), windows_subsystem = "windows")]
+// The browser build leaves out what only a desktop has: updates, the agent bridge, a second window.
+#![cfg_attr(target_arch = "wasm32", allow(dead_code, unused_imports, unused_variables))]
 
 mod a11y;
 mod aiimg;
@@ -39,6 +41,7 @@ mod macos;
 mod motion;
 mod ops;
 mod panels;
+mod picks;
 mod plugins;
 mod present;
 mod proto;
@@ -47,6 +50,8 @@ mod richtext;
 mod shell;
 mod showcase;
 mod styles;
+#[cfg(feature = "open-url")]
+mod sysopen;
 mod textedit;
 mod textmeasure;
 mod theme;
@@ -57,6 +62,8 @@ mod variables;
 mod vecfixture;
 mod vecops;
 mod video;
+#[cfg(target_arch = "wasm32")]
+mod web;
 mod widgets;
 mod workspace;
 
@@ -102,6 +109,12 @@ fn attach_parent_console() {
     }
 }
 
+#[cfg(target_arch = "wasm32")]
+fn main() {
+    web::start();
+}
+
+#[cfg(not(target_arch = "wasm32"))]
 fn main() {
     crash::install();
     #[cfg(all(windows, not(debug_assertions), not(test)))]

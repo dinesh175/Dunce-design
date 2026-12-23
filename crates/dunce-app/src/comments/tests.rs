@@ -18,8 +18,8 @@ fn app() -> (App, NodeId, NodeId) {
 }
 
 fn tmp(tag: &str) -> std::path::PathBuf {
-    let p = std::env::temp_dir().join(format!("dunce_comments_{}_{tag}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&p);
+    let p = dunce_platform::temp_dir().join(format!("dunce_comments_{}_{tag}", dunce_platform::process_id()));
+    let _ = dunce_platform::fs::remove_dir_all(&p);
     p
 }
 
@@ -102,7 +102,7 @@ fn the_author_name_is_a_setting_in_the_library_root() {
     assert_eq!(again.author(), "Ada Lovelace");
     again.set_author("");
     assert_eq!(again.author(), settings::os_user_name());
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = dunce_platform::fs::remove_dir_all(&root);
 }
 
 #[test]
@@ -125,11 +125,11 @@ fn importing_figma_comments_is_one_undo_step_and_idempotent() {
 fn a_comments_json_next_to_a_design_is_merged_when_opened() {
     let (mut app, _, _) = app();
     let dir = tmp("open");
-    std::fs::create_dir_all(&dir).unwrap();
+    dunce_platform::fs::create_dir_all(&dir).unwrap();
     let path = dir.join("comments.json");
-    std::fs::write(&path, import::FIXTURE).unwrap();
+    dunce_platform::fs::write(&path, import::FIXTURE).unwrap();
     app.open_path(path);
     assert_eq!(app.doc.comments.len(), 3, "merged into the open file instead of replacing it");
     assert_eq!(app.doc.name, "t");
-    let _ = std::fs::remove_dir_all(&dir);
+    let _ = dunce_platform::fs::remove_dir_all(&dir);
 }

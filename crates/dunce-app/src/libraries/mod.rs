@@ -779,7 +779,7 @@ impl App {
         let index = (!ext.library_id.starts_with(REMOTE_LIBRARY_PREFIX)).then(|| self.library().and_then(|l| l.library_index(&ext.library_id).ok())).flatten();
         // Files of the projects library open through the home store; others by path.
         let home_file = index.as_ref().and_then(|i| i.source_file.clone()).filter(|f| self.lib.as_ref().is_some_and(|l| l.file(f).is_ok()));
-        let source = index.and_then(|i| i.source_path).map(PathBuf::from).filter(|p| p.exists());
+        let source = index.and_then(|i| i.source_path).map(PathBuf::from).filter(|p| dunce_platform::fs::exists(p));
 
         match home_file.map(Ok).or(source.map(Err)) {
             Some(opened) => {

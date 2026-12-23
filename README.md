@@ -1,6 +1,6 @@
 # Dunce Design
 
-A local-first interface design editor, written in Rust. Frames, auto layout, grids, components and variants, variables, prototyping, motion, boards, decks, live collaboration and Figma file import, in a native desktop app for Windows, macOS and Linux.
+A local-first interface design editor, written in Rust. Frames, auto layout, grids, components and variants, variables, prototyping, motion, boards, decks, live collaboration and Figma file import, in a native desktop app for Windows, macOS and Linux and in the browser.
 
 Dunce Design is **based on [desigma](https://github.com/deepfounder-ai/desigma)** by DeepFounder and its contributors, used under MIT OR Apache-2.0. It has its own name and icon, builds on the interface desigma designed, and is not affiliated with DeepFounder or Figma, Inc.
 
@@ -21,6 +21,10 @@ On Linux, install the windowing headers first:
 sudo apt-get install -y pkg-config libxkbcommon-dev libwayland-dev libx11-dev \
   libxcursor-dev libxrandr-dev libxi-dev libgl1-mesa-dev libfontconfig1-dev
 ```
+
+### In a browser
+
+`scripts/build-web.sh` builds the browser version from the same code, as one HTML file you can double-click and as a folder for a website. See [docs/web.md](docs/web.md) for the setup, where files are kept and what only the desktop app can do.
 
 ## Added in Dunce Design
 

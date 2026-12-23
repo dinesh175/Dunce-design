@@ -636,7 +636,7 @@ fn install_cjk_fallback(ctx: &egui::Context) {
         return;
     }
     let ctx = ctx.clone();
-    std::thread::spawn(move || {
+    dunce_platform::thread::spawn(move || {
         let cjk = first_readable(CJK_FONTS);
         // Noto Sans CJK already covers Hangul.
         let korean = if cjk.as_ref().is_some_and(|(p, _)| p.contains("NotoSansCJK")) { None } else { first_readable(KOREAN_FONTS) };
@@ -663,7 +663,7 @@ fn install_cjk_fallback(ctx: &egui::Context) {
 }
 
 fn first_readable(paths: &[&str]) -> Option<(String, Vec<u8>)> {
-    paths.iter().find_map(|p| std::fs::read(p).ok().map(|b| (p.to_string(), b)))
+    paths.iter().find_map(|p| dunce_platform::fs::read(p).ok().map(|b| (p.to_string(), b)))
 }
 
 /// Perceived luminance test used to choose label colors on the canvas.

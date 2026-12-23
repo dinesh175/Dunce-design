@@ -9,6 +9,7 @@ default = ["server"]
 server = ["dep:rmcp", "dep:tokio"]
 
 [dependencies]
+dunce-platform.workspace = true
 dunce-doc.workspace = true
 dunce-engine.workspace = true
 dunce-export.workspace = true

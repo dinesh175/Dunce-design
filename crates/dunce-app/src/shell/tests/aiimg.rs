@@ -21,7 +21,7 @@ fn server(answer: impl Fn(&str) -> (u16, Value) + Send + 'static) -> (String, Se
     let base = format!("http://{}", listener.local_addr().unwrap());
     let seen: Seen = Default::default();
     let log = seen.clone();
-    std::thread::spawn(move || {
+    dunce_platform::thread::spawn(move || {
         for stream in listener.incoming() {
             let Ok(mut stream) = stream else { break };
             let mut buf = Vec::new();
@@ -68,9 +68,9 @@ fn image_answer(bytes: &[u8]) -> Value {
 
 /// Frames until `done`, while the request thread works.
 fn wait(s: &mut Sim, what: &str, done: impl Fn(&Sim) -> bool) {
-    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
+    let deadline = dunce_platform::time::Instant::now() + std::time::Duration::from_secs(10);
     while !done(s) {
-        assert!(std::time::Instant::now() < deadline, "timed out waiting for {what}");
+        assert!(dunce_platform::time::Instant::now() < deadline, "timed out waiting for {what}");
         std::thread::sleep(std::time::Duration::from_millis(5));
         s.frame(vec![]);
     }

@@ -1411,12 +1411,13 @@ fn run_menu(app: &mut App, ctx: &Context, fr: &mut Frame) {
                     app.vars.rename_frames = 0;
                 }
                 (VarMenuKind::Settings, 0) => {
-                    if let Some(path) = rfd::FileDialog::new().add_filter("Variables JSON", &["json"]).pick_file() {
-                        app.import_variables_file(&path);
-                    }
+                    let dialog = dunce_platform::dialog::FileDialog::new().add_filter("Variables JSON", &["json"]);
+                    dunce_platform::dialog::request(crate::picks::VARIABLES, dialog, false);
                 }
                 (VarMenuKind::Settings, _) => {
-                    if let Some(path) = rfd::FileDialog::new().add_filter("Variables JSON", &["json"]).set_file_name("variables.json").save_file() {
+                    if let Some(path) =
+                        dunce_platform::dialog::FileDialog::new().add_filter("Variables JSON", &["json"]).set_file_name("variables.json").save_file()
+                    {
                         app.export_variables_file(&path);
                     }
                 }

@@ -1,7 +1,7 @@
 //! Local organization catalog. Each organization owns a separate projects library.
 
+use dunce_platform::fs;
 use std::{
-    fs,
     io::ErrorKind,
     path::{Path, PathBuf},
 };

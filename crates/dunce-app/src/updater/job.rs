@@ -22,7 +22,7 @@ pub fn run(release: &Release, target: &Target, cancel: &AtomicBool, send: &dyn F
 
 /// [`run`] on its own thread; `wake` asks the UI to repaint after each message.
 pub fn spawn(release: Release, target: Target, cancel: std::sync::Arc<AtomicBool>, sender: Sender<Install>, wake: impl Fn() + Send + 'static) {
-    std::thread::spawn(move || {
+    dunce_platform::thread::spawn(move || {
         run(&release, &target, &cancel, &|state| {
             let _ = sender.send(state);
             wake();
@@ -38,8 +38,8 @@ fn prepare(release: &Release, target: &Target, work: &Path, cancel: &AtomicBool,
     if asset.size > MAX_DOWNLOAD {
         return Err(Fail::Failed(format!("the download is larger than the {} MB limit", MAX_DOWNLOAD >> 20)));
     }
-    let _ = std::fs::remove_dir_all(work);
-    std::fs::create_dir_all(work).map_err(|e| format!("cannot create {} ({e})", work.display()))?;
+    let _ = dunce_platform::fs::remove_dir_all(work);
+    dunce_platform::fs::create_dir_all(work).map_err(|e| format!("cannot create {} ({e})", work.display()))?;
     let file = work.join(safe_name(asset)?);
     send(Install::Downloading { done: 0, total: Some(asset.size).filter(|s| *s > 0) });
     let digest = download::to_file(&asset.url, &file, MAX_DOWNLOAD, cancel, &mut |done, total| {
@@ -47,7 +47,7 @@ fn prepare(release: &Release, target: &Target, work: &Path, cancel: &AtomicBool,
     })?;
     send(Install::Verifying);
     if digest != expected {
-        let _ = std::fs::remove_file(&file);
+        let _ = dunce_platform::fs::remove_file(&file);
         return Err(Fail::Failed(format!("the download does not match its checksum in SHA256SUMS (expected {}…, got {}…)", &expected[..12], &digest[..12])));
     }
     if cancel.load(Ordering::Relaxed) {
@@ -84,7 +84,7 @@ mod tests {
     fn serve(files: Vec<(String, Vec<u8>)>, connections: usize) -> String {
         let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
         let base = format!("http://{}", listener.local_addr().unwrap());
-        std::thread::spawn(move || {
+        dunce_platform::thread::spawn(move || {
             for _ in 0..connections {
                 let Ok((mut stream, _)) = listener.accept() else { return };
                 let head: Vec<String> = std::io::BufReader::new(&stream).lines().map_while(Result::ok).take_while(|l| !l.is_empty()).collect();
@@ -141,7 +141,7 @@ mod tests {
     }
 
     fn windows_target() -> Target {
-        Target { kind: Kind::WindowsInstaller, exe: std::env::temp_dir().join("dunce-test-never-touched").join("dunce.exe") }
+        Target { kind: Kind::WindowsInstaller, exe: dunce_platform::temp_dir().join("dunce-test-never-touched").join("dunce.exe") }
     }
 
     #[test]
@@ -154,8 +154,8 @@ mod tests {
         assert!(matches!(states.first(), Some(Install::Downloading { done: 0, .. })), "{states:?}");
         assert!(states.contains(&Install::Verifying) && states.contains(&Install::Preparing), "{states:?}");
         let Some(Install::Ready(Prepared::Setup { setup: path })) = states.last() else { panic!("{states:?}") };
-        assert_eq!(std::fs::read(path).unwrap(), setup);
-        let _ = std::fs::remove_dir_all(install::work_dir());
+        assert_eq!(dunce_platform::fs::read(path).unwrap(), setup);
+        let _ = dunce_platform::fs::remove_dir_all(install::work_dir());
     }
 
     #[test]
@@ -168,7 +168,7 @@ mod tests {
         let Some(Install::Failed(e)) = states.last() else { panic!("{states:?}") };
         assert!(e.contains("does not match its checksum"), "{e}");
         assert!(!install::work_dir().join(&name).exists());
-        let _ = std::fs::remove_dir_all(install::work_dir());
+        let _ = dunce_platform::fs::remove_dir_all(install::work_dir());
     }
 
     #[test]
@@ -205,7 +205,7 @@ mod tests {
         });
         let seen = seen.into_inner().unwrap();
         assert_eq!(seen.last(), Some(&Install::Idle), "{seen:?}");
-        let _ = std::fs::remove_dir_all(install::work_dir());
+        let _ = dunce_platform::fs::remove_dir_all(install::work_dir());
     }
 
     #[test]

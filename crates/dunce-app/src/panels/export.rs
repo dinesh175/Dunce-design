@@ -422,13 +422,13 @@ fn context_menu(app: &mut App, ui: &mut Ui, anchor: &egui::Response, node: NodeI
 /// Puts `node` on the clipboard as PNG (2x), SVG text or CSS text.
 pub fn copy_as(app: &mut App, node: NodeId, kind: CopyKind) {
     let result: Result<&str, String> = (|| {
-        let mut cb = arboard::Clipboard::new().map_err(|e| e.to_string())?;
+        let mut cb = dunce_platform::arboard::Clipboard::new().map_err(|e| e.to_string())?;
         match kind {
             CopyKind::Png => {
                 let pm = dunce_export::render_export(&app.export_doc(), node, 2.0).ok_or("Nothing to copy")?;
                 let (w, h) = (pm.width() as usize, pm.height() as usize);
                 let bytes = dunce_export::rgba_bytes(&pm);
-                cb.set_image(arboard::ImageData { width: w, height: h, bytes: bytes.into() }).map_err(|e| e.to_string())?;
+                cb.set_image(dunce_platform::arboard::ImageData { width: w, height: h, bytes: bytes.into() }).map_err(|e| e.to_string())?;
                 Ok("Copied as PNG")
             }
             CopyKind::Svg => {
@@ -478,13 +478,15 @@ pub fn run_export(app: &mut App, ids: &[NodeId]) {
     let mut written = Vec::new();
     if jobs.len() == 1 {
         let (file, id, s) = &jobs[0];
-        let Some(path) = rfd::FileDialog::new().add_filter(s.format.label(), &[s.format.extension()]).set_file_name(file).save_file() else { return };
+        let Some(path) = dunce_platform::dialog::FileDialog::new().add_filter(s.format.label(), &[s.format.extension()]).set_file_name(file).save_file() else {
+            return;
+        };
         let bytes = s.render(&app.doc, *id);
         if bytes.is_empty() {
             app.show_toast("Nothing to export", true);
             return;
         }
-        match std::fs::write(&path, bytes) {
+        match dunce_platform::fs::write(&path, bytes) {
             Ok(()) => written.push(path),
             Err(e) => {
                 app.show_toast(format!("Export failed: {e}"), true);
@@ -492,14 +494,14 @@ pub fn run_export(app: &mut App, ids: &[NodeId]) {
             }
         }
     } else {
-        let Some(dir) = rfd::FileDialog::new().set_title("Choose export folder").pick_folder() else { return };
+        let Some(dir) = dunce_platform::dialog::FileDialog::new().set_title("Choose export folder").pick_folder() else { return };
         for (file, id, s) in &jobs {
             let bytes = s.render(&app.doc, *id);
             if bytes.is_empty() {
                 continue;
             }
             let path = dir.join(file);
-            match std::fs::write(&path, bytes) {
+            match dunce_platform::fs::write(&path, bytes) {
                 Ok(()) => written.push(path),
                 Err(e) => {
                     app.show_toast(format!("Export failed: {e}"), true);
@@ -509,7 +511,7 @@ pub fn run_export(app: &mut App, ids: &[NodeId]) {
         }
     }
     match written.as_slice() {
-        [one] => app.show_toast(format!("Exported {}", one.display()), false),
+        [one] => app.show_toast(format!("Exported {}", crate::sysopen::shown(one)), false),
         many => app.show_toast(format!("Exported {} files", many.len()), false),
     }
 }
@@ -612,11 +614,11 @@ mod tests {
         app.edit_export_rows(&[a], &RowEdit::Replace(one.clone(), edited.clone()));
         assert_eq!(app.doc.get(a).unwrap().export_settings, vec![edited.clone(), two.clone()]);
 
-        let mut path = std::env::temp_dir();
-        path.push(format!("dunce_export_rows_{}", std::process::id()));
+        let mut path = dunce_platform::temp_dir();
+        path.push(format!("dunce_export_rows_{}", dunce_platform::process_id()));
         let p = crate::io::save_path(&app.doc, &path).unwrap();
         let back = crate::io::load_path(&p).unwrap();
-        std::fs::remove_file(p).ok();
+        dunce_platform::fs::remove_file(p).ok();
         assert_eq!(back.get(a).unwrap().export_settings, vec![edited.clone(), two.clone()]);
 
         app.edit_export_rows(&[a], &RowEdit::Remove(edited));

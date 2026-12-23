@@ -630,7 +630,7 @@ mod tests {
         }
         let mut player = MotionPlayer::new(&d, page);
         let frames = 600;
-        let start = std::time::Instant::now();
+        let start = dunce_platform::time::Instant::now();
         for f in 0..frames {
             let t = (f as f32 / 60.0 * 1000.0) % 1000.0;
             std::hint::black_box(player.seek(&d, t));
@@ -638,7 +638,7 @@ mod tests {
         let per_frame = start.elapsed().as_secs_f64() * 1000.0 / frames as f64;
         println!("MotionPlayer::seek, 500 animated nodes (3 tracks + 2 clips each): {per_frame:.4} ms/frame");
         assert!(per_frame < 8.0, "{per_frame} ms per frame");
-        let start = std::time::Instant::now();
+        let start = dunce_platform::time::Instant::now();
         let ev = evaluate(&d, page, 400.0);
         println!("evaluate() deep clone of the same document: {:.3} ms", start.elapsed().as_secs_f64() * 1000.0);
         assert_eq!(ev.nodes.len(), d.nodes.len());

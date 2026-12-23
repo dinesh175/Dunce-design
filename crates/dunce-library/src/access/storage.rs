@@ -1,6 +1,7 @@
 //! Versioned snapshots written by the process that owns the shared catalog.
 
-use std::{collections::HashMap, fs, io::ErrorKind, path::Path};
+use dunce_platform::fs;
+use std::{collections::HashMap, io::ErrorKind, path::Path};
 
 use serde::{Deserialize, Serialize};
 

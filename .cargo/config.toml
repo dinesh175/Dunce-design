@@ -1,0 +1,4 @@
+# The browser build (docs/web.md): the desktop's 16 MB stack instead of 1 MB, because layout, text
+# shaping and import recurse deeply.
+[target.wasm32-unknown-unknown]
+rustflags = ["-C", "link-arg=-zstack-size=16777216"]

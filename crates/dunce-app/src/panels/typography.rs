@@ -406,7 +406,7 @@ fn family_picker(ui: &mut Ui, rect: Rect, label: &str) -> Option<String> {
         let row_h = theme::MENU_ITEM_HEIGHT;
         let mut child = ui.new_child(egui::UiBuilder::new().max_rect(body));
         child.set_clip_rect(body);
-        if resp.has_focus() && ctx.input(|i| i.key_pressed(egui::Key::Enter)) {
+        if (resp.has_focus() || resp.lost_focus()) && ctx.input(|i| i.key_pressed(egui::Key::Enter)) {
             if let Some(f) = list.first() {
                 picked = Some((*f).clone());
             }
@@ -451,7 +451,7 @@ fn family_picker(ui: &mut Ui, rect: Rect, label: &str) -> Option<String> {
     picked
 }
 
-/// Installed families, cached per font generation.
+/// Installed and downloadable families, cached per font generation.
 fn families_cached(ctx: &egui::Context) -> std::sync::Arc<Vec<String>> {
     let key = egui::Id::new("typo-families");
     let gen = dunce_render::font_generation();
@@ -460,7 +460,7 @@ fn families_cached(ctx: &egui::Context) -> std::sync::Arc<Vec<String>> {
             return v;
         }
     }
-    let v = std::sync::Arc::new(dunce_render::available_families());
+    let v = std::sync::Arc::new(crate::fonts::listed_families(dunce_render::available_families()));
     ctx.data_mut(|d| d.insert_temp(key, (gen, v.clone())));
     v
 }

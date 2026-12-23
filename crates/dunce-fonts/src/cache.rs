@@ -9,12 +9,12 @@ pub trait Fetch: Send + Sync {
     fn get(&self, url: &str) -> Result<Vec<u8>, FontError>;
 }
 
-#[cfg(feature = "net")]
+#[cfg(all(feature = "net", not(target_arch = "wasm32")))]
 struct UreqFetch {
     agent: ureq::Agent,
 }
 
-#[cfg(feature = "net")]
+#[cfg(all(feature = "net", not(target_arch = "wasm32")))]
 impl UreqFetch {
     fn new() -> Self {
         use std::time::Duration;
@@ -23,7 +23,7 @@ impl UreqFetch {
     }
 }
 
-#[cfg(feature = "net")]
+#[cfg(all(feature = "net", not(target_arch = "wasm32")))]
 impl Fetch for UreqFetch {
     fn get(&self, url: &str) -> Result<Vec<u8>, FontError> {
         use std::io::Read;
@@ -43,7 +43,7 @@ impl Fetch for UreqFetch {
 /// `dirs::cache_dir()/dunce` (falls back to the temp dir): where Dunce Design keeps what it can
 /// download or receive again.
 pub fn app_cache_dir() -> PathBuf {
-    dirs::cache_dir().unwrap_or_else(std::env::temp_dir).join("dunce")
+    dirs::cache_dir().unwrap_or_else(|| if dunce_platform::WEB { "/cache".into() } else { dunce_platform::temp_dir() }).join("dunce")
 }
 
 /// License record stored next to each cached font (`<name>.json`).
@@ -87,9 +87,9 @@ impl FontCache {
 
     /// Cache rooted at `dir` (used by tests).
     pub fn with_dir(dir: impl Into<PathBuf>) -> Self {
-        #[cfg(feature = "net")]
+        #[cfg(all(feature = "net", not(target_arch = "wasm32")))]
         let fetcher: Option<Box<dyn Fetch>> = Some(Box::new(UreqFetch::new()));
-        #[cfg(not(feature = "net"))]
+        #[cfg(not(all(feature = "net", not(target_arch = "wasm32"))))]
         let fetcher: Option<Box<dyn Fetch>> = None;
         Self { dir: dir.into(), fetcher }
     }
@@ -124,12 +124,12 @@ impl FontCache {
 
     /// License record for a cached font, if present.
     pub fn sidecar(&self, req: &FontRequest) -> Option<Sidecar> {
-        serde_json::from_slice(&std::fs::read(self.sidecar_path(req)).ok()?).ok()
+        serde_json::from_slice(&dunce_platform::fs::read(self.sidecar_path(req)).ok()?).ok()
     }
 
     /// Cached bytes only (no bundled lookup, no network).
     pub fn cached(&self, req: &FontRequest) -> Option<Vec<u8>> {
-        std::fs::read(self.font_path(req)).ok().filter(|b| !b.is_empty())
+        dunce_platform::fs::read(self.font_path(req)).ok().filter(|b| !b.is_empty())
     }
 
     /// Bundled font, else cached file, else fetch from Fontsource and cache it.
@@ -171,7 +171,7 @@ impl FontCache {
     }
 
     fn store(&self, req: &FontRequest, bytes: &[u8], side: &Sidecar) -> Result<(), FontError> {
-        std::fs::create_dir_all(&self.dir)?;
+        dunce_platform::fs::create_dir_all(&self.dir)?;
         // Sidecar first so a font file never exists without its license record.
         write_atomic(&self.sidecar_path(req), &serde_json::to_vec_pretty(side).map_err(|e| FontError::Metadata(e.to_string()))?)?;
         write_atomic(&self.font_path(req), bytes)?;
@@ -181,8 +181,8 @@ impl FontCache {
 
 fn write_atomic(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
     let tmp = path.with_extension("tmp");
-    std::fs::write(&tmp, bytes)?;
-    std::fs::rename(&tmp, path)
+    dunce_platform::fs::write(&tmp, bytes)?;
+    dunce_platform::fs::rename(&tmp, path)
 }
 
 #[cfg(test)]
@@ -212,8 +212,8 @@ mod tests {
     }
 
     fn tempdir(name: &str) -> PathBuf {
-        let d = std::env::temp_dir().join(format!("dunce-fonts-test-{name}-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&d);
+        let d = dunce_platform::temp_dir().join(format!("dunce-fonts-test-{name}-{}", dunce_platform::process_id()));
+        let _ = dunce_platform::fs::remove_dir_all(&d);
         d
     }
 
@@ -250,7 +250,7 @@ mod tests {
         let offline = FontCache::with_dir(&dir).offline();
         assert_eq!(offline.resolve(&req).unwrap(), fake_ttf());
         assert_eq!(hits.lock().unwrap().len(), 2);
-        let _ = std::fs::remove_dir_all(&dir);
+        let _ = dunce_platform::fs::remove_dir_all(&dir);
     }
 
     #[test]

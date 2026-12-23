@@ -26,7 +26,7 @@ pub fn paste_at(app: &mut App, text_event: Option<&str>, at: Option<egui::Pos2>)
         return;
     }
     // Synthetic paste events in tests must not depend on the workstation clipboard.
-    let mut clipboard = if cfg!(test) && text_event.is_some() { None } else { arboard::Clipboard::new().ok() };
+    let mut clipboard = if cfg!(test) && text_event.is_some() { None } else { dunce_platform::arboard::Clipboard::new().ok() };
     if let Some(html) = clipboard.as_mut().and_then(|clipboard| clipboard.get().html().ok()) {
         if paste_figma(app, &html, center) {
             return;
@@ -75,7 +75,7 @@ pub fn paste_at(app: &mut App, text_event: Option<&str>, at: Option<egui::Pos2>)
     match system_text.as_deref().filter(|text| !text.trim().is_empty()) {
         Some(text) if is_design_text(text) => app.paste_at(Some(text), point),
         Some(text) => paste_text(app, text, center),
-        None if clipboard.is_none() => app.paste_at(None, point),
+        None if clipboard.is_none() || app.clip.is_some() => app.paste_at(None, point),
         None => app.show_toast("No supported clipboard content", false),
     }
 }
@@ -119,7 +119,7 @@ fn paste_text(app: &mut App, text: &str, center: dunce_doc::Vec2) {
     }
 }
 
-fn paste_files(app: &mut App, paths: Vec<PathBuf>, at: Option<egui::Pos2>) {
+pub(crate) fn paste_files(app: &mut App, paths: Vec<PathBuf>, at: Option<egui::Pos2>) {
     let mut designs = Vec::new();
     let mut unsupported = 0;
     let center = app.view.to_page(app.canvas_rect.min, at.unwrap_or_else(|| app.canvas_rect.center()));
@@ -127,13 +127,13 @@ fn paste_files(app: &mut App, paths: Vec<PathBuf>, at: Option<egui::Pos2>) {
         let extension = path.extension().and_then(|ext| ext.to_str()).unwrap_or_default().to_ascii_lowercase();
         let name = path.file_stem().and_then(|stem| stem.to_str()).unwrap_or("Pasted file");
         match extension.as_str() {
-            "png" | "jpg" | "jpeg" | "webp" => match std::fs::read(&path) {
+            "png" | "jpg" | "jpeg" | "webp" => match dunce_platform::fs::read(&path) {
                 Ok(bytes) => {
                     interact::place_image_bytes(app, center, name, bytes);
                 }
                 Err(error) => app.show_toast(format!("Cannot read {name}: {error}"), true),
             },
-            "svg" => match std::fs::read_to_string(&path) {
+            "svg" => match dunce_platform::fs::read_to_string(&path) {
                 Ok(svg) => super::drop_svg(app, &svg, name, at, 0),
                 Err(error) => app.show_toast(format!("Cannot read {name}: {error}"), true),
             },

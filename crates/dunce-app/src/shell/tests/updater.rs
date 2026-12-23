@@ -21,8 +21,8 @@ fn release() -> Release {
 fn sim(home: bool) -> (Sim, std::path::PathBuf) {
     static N: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
     let n = N.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
-    let dir = std::env::temp_dir().join(format!("dunce_updater_ui_{}_{n}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
+    let dir = dunce_platform::temp_dir().join(format!("dunce_updater_ui_{}_{n}", dunce_platform::process_id()));
+    let _ = dunce_platform::fs::remove_dir_all(&dir);
     let mut s = Sim::with(Options { home, library: Some(dir.clone()), ..Default::default() });
     s.shell.app.updater.available = Some(release());
     s.frame(vec![]);
@@ -49,7 +49,7 @@ fn the_banner_opens_the_dialog_and_later_hides_both() {
         click_rect(&mut s, "updater-later");
         assert!(!s.app().updater.dialog && s.app().updater.dismissed);
         assert!(s.app().updater.available.is_some(), "Later keeps the release for Help → Check for updates");
-        let _ = std::fs::remove_dir_all(&dir);
+        let _ = dunce_platform::fs::remove_dir_all(&dir);
     }
 }
 
@@ -82,7 +82,7 @@ fn the_dialog_shows_a_short_excerpt_of_the_notes() {
     assert!(!texts.iter().any(|t| t == "• change 9"));
     s.key(Key::Escape);
     assert!(!s.app().updater.dialog);
-    let _ = std::fs::remove_dir_all(&dir);
+    let _ = dunce_platform::fs::remove_dir_all(&dir);
 }
 
 #[test]
@@ -97,7 +97,7 @@ fn skip_this_version_is_remembered() {
     let mut state = crate::updater::UpdaterState::default();
     state.start(Some(&dir), false);
     assert_eq!(state.skip.as_deref(), Some("99.0.0-alpha.1"));
-    let _ = std::fs::remove_dir_all(&dir);
+    let _ = dunce_platform::fs::remove_dir_all(&dir);
 }
 
 #[test]
@@ -112,5 +112,5 @@ fn menu_entries_check_and_toggle() {
         menus::run(&mut s.shell.app, &ctx, Action::CheckForUpdates);
         assert!(s.app().toast.as_ref().is_some_and(|t| t.text.contains("development build")));
     }
-    let _ = std::fs::remove_dir_all(&dir);
+    let _ = dunce_platform::fs::remove_dir_all(&dir);
 }

@@ -869,11 +869,11 @@ fn guides_are_saved_with_the_file() {
         dunce_doc::Guide { axis: dunce_doc::GuideAxis::Y, offset: 7.5, frame: Some(frame) },
     ];
     dunce_doc::History::default().exec(&mut doc, dunce_doc::Command::SetGuides { page, guides: guides.clone() }).unwrap();
-    let mut path = std::env::temp_dir();
-    path.push(format!("dunce_guides_{}", std::process::id()));
+    let mut path = dunce_platform::temp_dir();
+    path.push(format!("dunce_guides_{}", dunce_platform::process_id()));
     let p = crate::io::save_path(&doc, &path).unwrap();
     let back = crate::io::load_path(&p).unwrap();
-    std::fs::remove_file(p).ok();
+    dunce_platform::fs::remove_file(p).ok();
     assert_eq!(back.guides[&page], guides);
 }
 
@@ -1013,13 +1013,13 @@ fn empty_ime_preedit_keeps_selected_text() {
 
 #[test]
 fn projects_next_to_the_library_are_reported() {
-    let base = std::env::temp_dir().join(format!("dunce-stray-{}", std::process::id()));
+    let base = dunce_platform::temp_dir().join(format!("dunce-stray-{}", dunce_platform::process_id()));
     let lib = base.join("library");
-    std::fs::create_dir_all(lib.join("projects")).unwrap();
+    dunce_platform::fs::create_dir_all(lib.join("projects")).unwrap();
     assert_eq!(crate::shell::stray_projects_dir(&lib), None, "only the library's own projects");
-    std::fs::create_dir_all(base.join("projects")).unwrap();
+    dunce_platform::fs::create_dir_all(base.join("projects")).unwrap();
     assert_eq!(crate::shell::stray_projects_dir(&lib), Some(base.join("projects")));
-    let _ = std::fs::remove_dir_all(&base);
+    let _ = dunce_platform::fs::remove_dir_all(&base);
 }
 
 #[test]

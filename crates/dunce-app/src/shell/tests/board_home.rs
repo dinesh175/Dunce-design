@@ -10,8 +10,8 @@ impl TmpLib {
     fn new() -> Self {
         static N: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
         let n = N.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
-        let p = std::env::temp_dir().join(format!("dunce_board_ui_{}_{n}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&p);
+        let p = dunce_platform::temp_dir().join(format!("dunce_board_ui_{}_{n}", dunce_platform::process_id()));
+        let _ = dunce_platform::fs::remove_dir_all(&p);
         Self(p)
     }
 }
@@ -19,7 +19,7 @@ impl TmpLib {
 impl Drop for TmpLib {
     fn drop(&mut self) {
         // the thumbnail thread may still be writing; ignore failures
-        let _ = std::fs::remove_dir_all(&self.0);
+        let _ = dunce_platform::fs::remove_dir_all(&self.0);
     }
 }
 
@@ -106,7 +106,7 @@ fn file_menu_offers_new_board() {
 fn seed_a_library_for_the_home_screenshot() {
     let Ok(dir) = std::env::var("DUNCE_BOARD_SHOTS") else { return };
     let root = std::path::Path::new(&dir).join("lib");
-    let _ = std::fs::remove_dir_all(&root);
+    let _ = dunce_platform::fs::remove_dir_all(&root);
     let lib = dunce_library::Library::open(&root).unwrap();
     let project = lib.create_project("Team space").unwrap();
     let mut design = crate::demo::demo_document();

@@ -27,11 +27,11 @@ fn read_file(url: &str, base_dir: Option<&Path>) -> Result<Vec<u8>, String> {
     if !canon.starts_with(&base_canon) {
         return Err(format!("image {url} points outside the .pen's folder"));
     }
-    let len = std::fs::metadata(&canon).map_err(|e| format!("image {url} cannot be read: {e}"))?.len();
+    let len = dunce_platform::fs::metadata(&canon).map_err(|e| format!("image {url} cannot be read: {e}"))?.len();
     if len > MAX_IMAGE_BYTES {
         return Err(format!("image {url} is too large"));
     }
-    std::fs::read(&canon).map_err(|e| format!("image {url} cannot be read: {e}"))
+    dunce_platform::fs::read(&canon).map_err(|e| format!("image {url} cannot be read: {e}"))
 }
 
 fn decode_data_uri(rest: &str) -> Result<Vec<u8>, String> {
@@ -117,16 +117,16 @@ mod tests {
 
     #[test]
     fn files_stay_below_the_pen_folder() {
-        let dir = std::env::temp_dir().join(format!("dunce_pen_img_{}", std::process::id()));
-        std::fs::create_dir_all(dir.join("sub")).unwrap();
-        std::fs::write(dir.join("sub/a.png"), base64(PNG_1X1).unwrap()).unwrap();
+        let dir = dunce_platform::temp_dir().join(format!("dunce_pen_img_{}", dunce_platform::process_id()));
+        dunce_platform::fs::create_dir_all(dir.join("sub")).unwrap();
+        dunce_platform::fs::write(dir.join("sub/a.png"), base64(PNG_1X1).unwrap()).unwrap();
         assert!(load("./sub/a.png", Some(&dir)).is_ok());
         assert!(load("../a.png", Some(&dir)).unwrap_err().contains("outside"));
         assert!(load("/etc/passwd", Some(&dir)).unwrap_err().contains("outside"));
         assert!(load("sub/missing.png", Some(&dir)).is_err());
         assert!(load("sub/a.png", None).is_err());
         assert!(load("https://example.com/a.png", Some(&dir)).unwrap_err().contains("not downloaded"));
-        std::fs::remove_dir_all(&dir).ok();
+        dunce_platform::fs::remove_dir_all(&dir).ok();
     }
 
     #[test]

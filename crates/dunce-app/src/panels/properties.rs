@@ -604,7 +604,7 @@ fn captions(ui: &Ui, pane: &mut Pane, left: &str, right: &str) {
     sublabel(ui, pane, left);
 }
 
-fn replace_image(app: &mut App, id: NodeId, index: usize, bytes: Vec<u8>) -> Result<(), String> {
+pub(crate) fn replace_image(app: &mut App, id: NodeId, index: usize, bytes: Vec<u8>) -> Result<(), String> {
     let (data, _, _) = crate::canvas::interact::prepare_image(bytes)?;
     let key = format!("img-{}", uuid::Uuid::new_v4());
     app.doc.images.insert(key.clone(), data);
@@ -771,11 +771,7 @@ fn geometry_section(app: &mut App, ui: &mut Ui, pane: &mut Pane, n: &Node, sel: 
         }
         let r = pane.col(1, 0.);
         if single && crate::comments::ui::button(ui, r, ("replace-image", index), "Replace…", false, true).clicked() {
-            if let Some(path) = rfd::FileDialog::new().add_filter("Images", &["png", "jpg", "jpeg", "webp"]).pick_file() {
-                if let Err(e) = std::fs::read(path).map_err(|e| e.to_string()).and_then(|bytes| replace_image(app, id, index, bytes)) {
-                    app.show_toast(e, true);
-                }
-            }
+            app.pick_to_replace(dunce_platform::dialog::FileDialog::new().add_filter("Images", &["png", "jpg", "jpeg", "webp"]), id, index);
         }
         row_end(pane);
         if single && matches!(n.kind, NodeKind::Rectangle) {
@@ -2384,8 +2380,12 @@ pub(crate) fn picker_popup(app: &mut App, ui: &mut Ui, region: Rect) {
         pk.eyedrop = true;
     }
     if out.want_image {
-        if let Some(path) = rfd::FileDialog::new().add_filter("Images", &crate::canvas::interact::IMAGE_EXTENSIONS[..4]).pick_file() {
-            match std::fs::read(&path).map_err(|_| "Cannot read image".to_string()).and_then(crate::canvas::interact::prepare_image) {
+        let dialog = dunce_platform::dialog::FileDialog::new().add_filter("Images", &crate::canvas::interact::IMAGE_EXTENSIONS[..4]);
+        dunce_platform::dialog::request(crate::picks::PICKER_IMAGE, dialog, false);
+    }
+    if let Some(path) = dunce_platform::dialog::take(crate::picks::PICKER_IMAGE).and_then(|v| v.into_iter().next()) {
+        {
+            match dunce_platform::fs::read(&path).map_err(|_| "Cannot read image".to_string()).and_then(crate::canvas::interact::prepare_image) {
                 Ok((bytes, _, _)) => {
                     let key = format!("img-{}", app.doc.images.len() + 1);
                     app.doc.images.insert(key.clone(), bytes);

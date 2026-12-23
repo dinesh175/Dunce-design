@@ -10,11 +10,11 @@
 
 use crate::{new_id, Library, LibraryError, Result};
 use dunce_doc::{Document, DocumentKind, Vec2};
+use dunce_platform::time::{SystemTime, UNIX_EPOCH};
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Mutex, MutexGuard};
-use std::time::{SystemTime, UNIX_EPOCH};
 
 /// Name of the project created on first launch.
 pub const SEED_PROJECT: &str = "Getting started";
@@ -112,14 +112,14 @@ fn write_lock() -> MutexGuard<'static, ()> {
 /// crash mid-write never leaves a truncated file behind.
 pub fn write_atomic(path: &Path, bytes: &[u8]) -> Result<()> {
     if let Some(dir) = path.parent() {
-        std::fs::create_dir_all(dir)?;
+        dunce_platform::fs::create_dir_all(dir)?;
     }
     let mut tmp = path.as_os_str().to_owned();
     tmp.push(".tmp");
     let tmp = PathBuf::from(tmp);
-    let res = std::fs::write(&tmp, bytes).and_then(|_| std::fs::rename(&tmp, path));
+    let res = dunce_platform::fs::write(&tmp, bytes).and_then(|_| dunce_platform::fs::rename(&tmp, path));
     if res.is_err() {
-        let _ = std::fs::remove_file(&tmp);
+        let _ = dunce_platform::fs::remove_file(&tmp);
     }
     Ok(res?)
 }
@@ -130,13 +130,13 @@ pub fn load_external(path: &Path) -> Result<Document> {
     let ext = path.extension().and_then(|e| e.to_str()).unwrap_or("").to_ascii_lowercase();
     let invalid = |m: String| LibraryError::Invalid(m);
     let mut doc = match ext.as_str() {
-        "fig" => dunce_fig::import_fig(&std::fs::read(path)?).map_err(|e| invalid(format!("Cannot import .fig: {e}")))?,
+        "fig" => dunce_fig::import_fig(&dunce_platform::fs::read(path)?).map_err(|e| invalid(format!("Cannot import .fig: {e}")))?,
         "pen" => {
             let opts = dunce_pen::Options { base_dir: path.parent().map(Path::to_path_buf), ..Default::default() };
-            dunce_pen::import_with(&std::fs::read(path)?, &opts).map_err(|e| invalid(format!("Cannot import .pen: {e}")))?.document
+            dunce_pen::import_with(&dunce_platform::fs::read(path)?, &opts).map_err(|e| invalid(format!("Cannot import .pen: {e}")))?.document
         }
         "svg" => {
-            let text = std::fs::read_to_string(path)?;
+            let text = dunce_platform::fs::read_to_string(path)?;
             let name = path.file_stem().and_then(|s| s.to_str()).unwrap_or("svg");
             let mut doc = Document::new(name);
             let page = doc.add_page("Page 1");
@@ -145,13 +145,13 @@ pub fn load_external(path: &Path) -> Result<Document> {
             doc
         }
         "json" => {
-            let text = std::fs::read_to_string(path)?;
+            let text = dunce_platform::fs::read_to_string(path)?;
             match dunce_fig::import_rest_json(&text) {
                 Ok(d) => d,
                 Err(fig) => Document::from_json(&text).map_err(|e| invalid(format!("Not a Figma REST file ({fig}) nor a Dunce Design file ({e})")))?,
             }
         }
-        _ => Document::from_json(&std::fs::read_to_string(path)?).map_err(|e| invalid(format!("Invalid Dunce Design file: {e}")))?,
+        _ => Document::from_json(&dunce_platform::fs::read_to_string(path)?).map_err(|e| invalid(format!("Invalid Dunce Design file: {e}")))?,
     };
     if doc.name.is_empty() {
         doc.name = path.file_stem().and_then(|s| s.to_str()).unwrap_or("Untitled").to_string();
@@ -198,7 +198,7 @@ impl Library {
 
     fn load_manifest(&self, id: &str) -> Result<Manifest> {
         let p = self.project_dir(id).join(MANIFEST);
-        let text = std::fs::read_to_string(&p).map_err(|e| {
+        let text = dunce_platform::fs::read_to_string(&p).map_err(|e| {
             if e.kind() == std::io::ErrorKind::NotFound {
                 LibraryError::NotFound(format!("project {id}"))
             } else {
@@ -229,7 +229,7 @@ impl Library {
 
     /// All projects, oldest first.
     pub fn list_projects(&self) -> Vec<Project> {
-        let Ok(rd) = std::fs::read_dir(self.path("projects")) else { return vec![] };
+        let Ok(rd) = dunce_platform::fs::read_dir(self.path("projects")) else { return vec![] };
         let mut out: Vec<Project> = rd
             .flatten()
             .filter_map(|e| {
@@ -265,7 +265,7 @@ impl Library {
     pub fn delete_project(&self, id: &str) -> Result<()> {
         let m = self.load_manifest(id)?;
         let dir = self.trash_dir(id);
-        std::fs::create_dir_all(&dir)?;
+        dunce_platform::fs::create_dir_all(&dir)?;
         let item = TrashItem {
             id: id.to_string(),
             kind: TrashKind::Project,
@@ -277,8 +277,8 @@ impl Library {
         };
         write_atomic(&dir.join(TRASH_MANIFEST), serde_json::to_string_pretty(&item)?.as_bytes())?;
         let dest = dir.join("project");
-        let _ = std::fs::remove_dir_all(&dest);
-        std::fs::rename(self.project_dir(id), dest)?;
+        let _ = dunce_platform::fs::remove_dir_all(&dest);
+        dunce_platform::fs::rename(self.project_dir(id), dest)?;
         Ok(())
     }
 
@@ -403,13 +403,13 @@ impl Library {
             kind: DocumentKind,
         }
         let (m, _) = self.find_file(id)?;
-        let bytes = std::fs::read(self.file_path(&m.project.id, id))?;
+        let bytes = dunce_platform::fs::read(self.file_path(&m.project.id, id))?;
         Ok(serde_json::from_slice::<Probe>(&bytes)?.kind)
     }
 
     pub fn load_file(&self, id: &str) -> Result<Document> {
         let (m, _) = self.find_file(id)?;
-        let text = std::fs::read_to_string(self.file_path(&m.project.id, id))?;
+        let text = dunce_platform::fs::read_to_string(self.file_path(&m.project.id, id))?;
         Ok(Document::from_json(&text)?)
     }
 
@@ -449,10 +449,10 @@ impl Library {
             thumbnail: None,
             ..src.clone()
         };
-        std::fs::copy(self.file_path(&src.project, &src.id), self.file_path(&src.project, &new.id))?;
+        dunce_platform::fs::copy(self.file_path(&src.project, &src.id), self.file_path(&src.project, &new.id))?;
         if let Some(t) = &src.thumbnail {
             let rel = Self::thumb_rel(&src.project, &new.id);
-            if std::fs::copy(self.path(t), self.path(&rel)).is_ok() {
+            if dunce_platform::fs::copy(self.path(t), self.path(&rel)).is_ok() {
                 new.thumbnail = Some(rel);
             }
         }
@@ -484,15 +484,15 @@ impl Library {
         let mut entry = src.files.remove(i);
         let from = entry.project.clone();
         if let Some(parent) = self.file_path(project, id).parent() {
-            std::fs::create_dir_all(parent)?;
+            dunce_platform::fs::create_dir_all(parent)?;
         }
-        std::fs::rename(self.file_path(&from, id), self.file_path(project, id))?;
+        dunce_platform::fs::rename(self.file_path(&from, id), self.file_path(project, id))?;
         if let Some(old) = entry.thumbnail.take() {
             let rel = Self::thumb_rel(project, id);
             if let Some(parent) = self.path(&rel).parent() {
-                std::fs::create_dir_all(parent)?;
+                dunce_platform::fs::create_dir_all(parent)?;
             }
-            if std::fs::rename(self.path(old), self.path(&rel)).is_ok() {
+            if dunce_platform::fs::rename(self.path(old), self.path(&rel)).is_ok() {
                 entry.thumbnail = Some(rel);
             }
         }
@@ -518,7 +518,7 @@ impl Library {
 
     /// Absolute path of an entry's thumbnail, if it has one on disk.
     pub fn thumbnail_path(&self, entry: &FileEntry) -> Option<PathBuf> {
-        entry.thumbnail.as_ref().map(|r| self.path(r)).filter(|p| p.exists())
+        entry.thumbnail.as_ref().map(|r| self.path(r)).filter(|p| dunce_platform::fs::exists(p))
     }
 
     /// Copies a `.dunce` file, or converts a `.fig` / `.pen` / `.json` / `.svg`, into a project.
@@ -564,7 +564,7 @@ impl Library {
         let (mut m, i) = self.find_file(id)?;
         let entry = m.files[i].clone();
         let dir = self.trash_dir(id);
-        std::fs::create_dir_all(&dir)?;
+        dunce_platform::fs::create_dir_all(&dir)?;
         let item = TrashItem {
             id: id.to_string(),
             kind: TrashKind::File,
@@ -575,9 +575,9 @@ impl Library {
             entry: Some(entry.clone()),
         };
         write_atomic(&dir.join(TRASH_MANIFEST), serde_json::to_string_pretty(&item)?.as_bytes())?;
-        std::fs::rename(self.file_path(&m.project.id, id), dir.join("file.dunce"))?;
+        dunce_platform::fs::rename(self.file_path(&m.project.id, id), dir.join("file.dunce"))?;
         if let Some(t) = &entry.thumbnail {
-            let _ = std::fs::rename(self.path(t), dir.join("thumb.png"));
+            let _ = dunce_platform::fs::rename(self.path(t), dir.join("thumb.png"));
         }
         m.files.remove(i);
         m.project.modified = now_ms();
@@ -586,9 +586,12 @@ impl Library {
 
     /// Everything in the trash, most recently trashed first.
     pub fn list_trash(&self) -> Vec<TrashItem> {
-        let Ok(rd) = std::fs::read_dir(self.path("trash")) else { return vec![] };
-        let mut v: Vec<TrashItem> =
-            rd.flatten().filter_map(|e| std::fs::read_to_string(e.path().join(TRASH_MANIFEST)).ok()).filter_map(|t| serde_json::from_str(&t).ok()).collect();
+        let Ok(rd) = dunce_platform::fs::read_dir(self.path("trash")) else { return vec![] };
+        let mut v: Vec<TrashItem> = rd
+            .flatten()
+            .filter_map(|e| dunce_platform::fs::read_to_string(e.path().join(TRASH_MANIFEST)).ok())
+            .filter_map(|t| serde_json::from_str(&t).ok())
+            .collect();
         v.sort_by_key(|t| std::cmp::Reverse(t.trashed));
         v
     }
@@ -597,8 +600,9 @@ impl Library {
     pub fn restore_file(&self, id: &str) -> Result<FileEntry> {
         let _guard = write_lock();
         let dir = self.trash_dir(id);
-        let item: TrashItem =
-            serde_json::from_str(&std::fs::read_to_string(dir.join(TRASH_MANIFEST)).map_err(|_| LibraryError::NotFound(format!("trashed file {id}")))?)?;
+        let item: TrashItem = serde_json::from_str(
+            &dunce_platform::fs::read_to_string(dir.join(TRASH_MANIFEST)).map_err(|_| LibraryError::NotFound(format!("trashed file {id}")))?,
+        )?;
         let (Some(project), Some(mut entry)) = (item.project.clone(), item.entry.clone()) else {
             return Err(LibraryError::Invalid("Not a trashed file".into()));
         };
@@ -609,37 +613,37 @@ impl Library {
             entry.folder = None;
         }
         if let Some(parent) = self.file_path(&project, id).parent() {
-            std::fs::create_dir_all(parent)?;
+            dunce_platform::fs::create_dir_all(parent)?;
         }
-        std::fs::rename(dir.join("file.dunce"), self.file_path(&project, id))?;
+        dunce_platform::fs::rename(dir.join("file.dunce"), self.file_path(&project, id))?;
         entry.thumbnail = None;
-        if dir.join("thumb.png").exists() {
+        if dunce_platform::fs::exists(dir.join("thumb.png")) {
             let rel = Self::thumb_rel(&project, id);
             if let Some(parent) = self.path(&rel).parent() {
-                std::fs::create_dir_all(parent)?;
+                dunce_platform::fs::create_dir_all(parent)?;
             }
-            if std::fs::rename(dir.join("thumb.png"), self.path(&rel)).is_ok() {
+            if dunce_platform::fs::rename(dir.join("thumb.png"), self.path(&rel)).is_ok() {
                 entry.thumbnail = Some(rel);
             }
         }
         m.files.push(entry.clone());
         m.project.modified = now_ms();
         self.save_manifest(&m)?;
-        let _ = std::fs::remove_dir_all(dir);
+        let _ = dunce_platform::fs::remove_dir_all(dir);
         Ok(entry)
     }
 
     pub fn restore_project(&self, id: &str) -> Result<Project> {
         let dir = self.trash_dir(id);
-        if !dir.join("project").exists() {
+        if !dunce_platform::fs::exists(dir.join("project")) {
             return Err(LibraryError::NotFound(format!("trashed project {id}")));
         }
-        if self.project_dir(id).exists() {
+        if dunce_platform::fs::exists(self.project_dir(id)) {
             return Err(LibraryError::Invalid("A project with this id already exists".into()));
         }
-        std::fs::create_dir_all(self.path("projects"))?;
-        std::fs::rename(dir.join("project"), self.project_dir(id))?;
-        let _ = std::fs::remove_dir_all(dir);
+        dunce_platform::fs::create_dir_all(self.path("projects"))?;
+        dunce_platform::fs::rename(dir.join("project"), self.project_dir(id))?;
+        let _ = dunce_platform::fs::remove_dir_all(dir);
         self.project(id)
     }
 
@@ -655,8 +659,8 @@ impl Library {
     /// Permanently deletes everything in the trash. This is the only hard delete in the library.
     pub fn empty_trash(&self) -> Result<()> {
         let dir = self.path("trash");
-        if dir.exists() {
-            std::fs::remove_dir_all(&dir)?;
+        if dunce_platform::fs::exists(&dir) {
+            dunce_platform::fs::remove_dir_all(&dir)?;
         }
         Ok(())
     }
@@ -668,7 +672,7 @@ impl Library {
     /// deleted) do nothing.
     pub fn seed_first_run(&self, demo: impl FnOnce() -> Document) -> Result<Option<FileEntry>> {
         let marker = self.path(SEED_MARKER);
-        if marker.exists() || !self.list_projects().is_empty() {
+        if dunce_platform::fs::exists(&marker) || !self.list_projects().is_empty() {
             return Ok(None);
         }
         let project = self.create_project(SEED_PROJECT)?;
@@ -688,14 +692,14 @@ mod tests {
     struct Tmp(PathBuf);
     impl Tmp {
         fn new() -> (Self, Library) {
-            let p = std::env::temp_dir().join(format!("dunce_lib_{}_{}", std::process::id(), new_id()));
+            let p = dunce_platform::temp_dir().join(format!("dunce_lib_{}_{}", dunce_platform::process_id(), new_id()));
             let lib = Library::open(&p).unwrap();
             (Tmp(p), lib)
         }
     }
     impl Drop for Tmp {
         fn drop(&mut self) {
-            let _ = std::fs::remove_dir_all(&self.0);
+            let _ = dunce_platform::fs::remove_dir_all(&self.0);
         }
     }
 
@@ -713,18 +717,18 @@ mod tests {
     fn pen_files_import_into_a_project() {
         let (_t, lib) = Tmp::new();
         let p = lib.create_project("Pencil").unwrap();
-        let dir = std::env::temp_dir().join(format!("dunce_pen_src_{}", std::process::id()));
-        std::fs::create_dir_all(&dir).unwrap();
+        let dir = dunce_platform::temp_dir().join(format!("dunce_pen_src_{}", dunce_platform::process_id()));
+        dunce_platform::fs::create_dir_all(&dir).unwrap();
         let src = dir.join("hero.pen");
-        std::fs::write(&src, r##"{"version":"2.21","children":[{"id":"a","type":"rectangle","width":20,"height":10,"fill":"#00FF00"}]}"##).unwrap();
+        dunce_platform::fs::write(&src, r##"{"version":"2.21","children":[{"id":"a","type":"rectangle","width":20,"height":10,"fill":"#00FF00"}]}"##).unwrap();
         let entry = lib.import_file(&src, &p.id, None).unwrap();
         assert_eq!(entry.name, "hero");
         let d = lib.load_file(&entry.id).unwrap();
         assert_eq!(d.nodes.len(), 2);
         let bad = dir.join("bad.pen");
-        std::fs::write(&bad, "nope").unwrap();
+        dunce_platform::fs::write(&bad, "nope").unwrap();
         assert!(lib.import_file(&bad, &p.id, None).is_err());
-        std::fs::remove_dir_all(&dir).ok();
+        dunce_platform::fs::remove_dir_all(&dir).ok();
     }
 
     #[test]
@@ -845,10 +849,11 @@ mod tests {
         let e = lib.create_file(&p.id, None, "A", &doc("A", 1)).unwrap();
         let path = lib.file_path(&p.id, &e.id);
         // a leftover temp file from a crashed write must not corrupt the real one
-        std::fs::write(path.with_extension("dunce.tmp"), "garbage").unwrap();
+        dunce_platform::fs::write(path.with_extension("dunce.tmp"), "garbage").unwrap();
         lib.save_file(&e.id, &doc("A", 3)).unwrap();
         assert_eq!(lib.load_file(&e.id).unwrap().nodes.len(), 4);
-        let names: Vec<_> = std::fs::read_dir(path.parent().unwrap()).unwrap().flatten().map(|e| e.file_name().to_string_lossy().into_owned()).collect();
+        let names: Vec<_> =
+            dunce_platform::fs::read_dir(path.parent().unwrap()).unwrap().flatten().map(|e| e.file_name().to_string_lossy().into_owned()).collect();
         assert_eq!(names, vec![format!("{}.dunce", e.id)]);
     }
 
@@ -882,12 +887,12 @@ mod tests {
         assert!(lib.thumbnail_path(&e).is_none());
         lib.set_thumbnail(&e.id, &[1, 2, 3]).unwrap();
         let e2 = lib.file(&e.id).unwrap();
-        assert_eq!(std::fs::read(lib.thumbnail_path(&e2).unwrap()).unwrap(), vec![1, 2, 3]);
+        assert_eq!(dunce_platform::fs::read(lib.thumbnail_path(&e2).unwrap()).unwrap(), vec![1, 2, 3]);
         let dup = lib.duplicate_file(&e.id).unwrap();
         assert!(lib.thumbnail_path(&dup).is_some());
         lib.move_file(&e.id, &q.id, None).unwrap();
         let moved = lib.file(&e.id).unwrap();
-        assert_eq!(std::fs::read(lib.thumbnail_path(&moved).unwrap()).unwrap(), vec![1, 2, 3]);
+        assert_eq!(dunce_platform::fs::read(lib.thumbnail_path(&moved).unwrap()).unwrap(), vec![1, 2, 3]);
     }
 
     #[test]
@@ -895,17 +900,18 @@ mod tests {
         let (t, lib) = Tmp::new();
         let p = lib.create_project("P").unwrap();
         let src = t.0.join("incoming.dunce");
-        std::fs::write(&src, doc("From disk", 2).to_json().unwrap()).unwrap();
+        dunce_platform::fs::write(&src, doc("From disk", 2).to_json().unwrap()).unwrap();
         let e = lib.import_file(&src, &p.id, None).unwrap();
         assert_eq!(e.name, "From disk");
         assert_eq!(lib.load_file(&e.id).unwrap().nodes.len(), 3);
         let svg = t.0.join("icon.svg");
-        std::fs::write(&svg, r##"<svg xmlns="http://www.w3.org/2000/svg" width="8" height="8"><rect width="8" height="8" fill="#f00"/></svg>"##).unwrap();
+        dunce_platform::fs::write(&svg, r##"<svg xmlns="http://www.w3.org/2000/svg" width="8" height="8"><rect width="8" height="8" fill="#f00"/></svg>"##)
+            .unwrap();
         let s = lib.import_file(&svg, &p.id, None).unwrap();
         assert_eq!(s.name, "icon");
         assert_eq!(lib.load_file(&s.id).unwrap().pages.len(), 1);
         let bad = t.0.join("bad.dunce");
-        std::fs::write(&bad, "nope").unwrap();
+        dunce_platform::fs::write(&bad, "nope").unwrap();
         assert!(lib.import_file(&bad, &p.id, None).is_err());
         assert_eq!(lib.all_files().len(), 2, "failed imports leave nothing behind");
     }

@@ -479,6 +479,7 @@ impl App {
         json
     }
 
+    #[cfg(test)]
     pub fn paste(&mut self, system_text: Option<&str>) {
         self.paste_at(system_text, None);
     }
@@ -1265,15 +1266,13 @@ impl App {
     }
 
     pub fn open_dialog(&mut self) {
-        if let Some(p) = io::pick_open() {
-            self.request_open(crate::instance::Open::File(p));
-        }
+        io::pick_open();
     }
 
     pub fn open_path(&mut self, p: PathBuf) {
         // A variables-only JSON opened alongside a design merges into it.
         if p.extension().is_some_and(|e| e.eq_ignore_ascii_case("json")) {
-            if let Ok(text) = std::fs::read_to_string(&p) {
+            if let Ok(text) = dunce_platform::fs::read_to_string(&p) {
                 // Figma REST comments (`/v1/files/:key/comments`) are merged the same way.
                 if crate::comments::import::is_comments_payload(&text) {
                     self.import_comments_file(&p);
@@ -1365,8 +1364,8 @@ impl App {
             self.show_toast("Nothing to export", true);
             return;
         }
-        match std::fs::write(&path, png) {
-            Ok(()) => self.show_toast(format!("Exported {}", path.display()), false),
+        match dunce_platform::fs::write(&path, png) {
+            Ok(()) => self.show_toast(format!("Exported {}", crate::sysopen::shown(&path)), false),
             Err(e) => self.show_toast(format!("Export failed: {e}"), true),
         }
     }

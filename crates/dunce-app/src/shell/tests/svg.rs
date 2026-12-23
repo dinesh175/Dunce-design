@@ -10,8 +10,8 @@ const ICON: &str = r##"<svg xmlns="http://www.w3.org/2000/svg" width="48" height
 </svg>"##;
 
 fn tmp(name: &str) -> PathBuf {
-    let mut p = std::env::temp_dir();
-    p.push(format!("dunce_svg_test_{}_{name}", std::process::id()));
+    let mut p = dunce_platform::temp_dir();
+    p.push(format!("dunce_svg_test_{}_{name}", dunce_platform::process_id()));
     p
 }
 
@@ -97,11 +97,7 @@ fn pasting_other_text_and_bad_svg() {
     let mut s = Sim::new();
     let before = s.ids();
     s.frame(vec![Event::Paste("just some words".to_string())]);
-    if cfg!(feature = "design-app") {
-        assert_eq!(s.new_ids(&before).len(), 1);
-    } else {
-        assert_eq!(s.ids(), before);
-    }
+    assert_eq!(s.new_ids(&before).len(), 1, "plain words become a text layer");
     let before = s.ids();
     s.frame(vec![Event::Paste("<svg xmlns=\"http://www.w3.org/2000/svg\"".to_string())]);
     assert_eq!(s.ids(), before);
@@ -124,14 +120,14 @@ fn pasting_into_a_selected_frame_nests_the_layers() {
 #[test]
 fn dropping_an_svg_file_places_it_at_the_drop_point() {
     let path = tmp("drop-me.svg");
-    std::fs::write(&path, ICON).unwrap();
+    dunce_platform::fs::write(&path, ICON).unwrap();
     let mut s = Sim::new();
     let before = s.ids();
     // an empty spot of the canvas
     let target = s.screen(60.0, 900.0);
     s.mv(target);
     s.drop_files(vec![egui::DroppedFile { path: Some(path.clone()), ..Default::default() }]);
-    std::fs::remove_file(&path).ok();
+    dunce_platform::fs::remove_file(&path).ok();
     let added = s.new_ids(&before);
     assert_eq!(added.len(), 3);
     let root = s.app().selection[0];
@@ -163,7 +159,7 @@ fn dropping_a_screenshot_inserts_it_into_the_current_document() {
         .unwrap();
     let bytes = png.into_inner();
     let path = tmp("screenshot.PNG");
-    std::fs::write(&path, &bytes).unwrap();
+    dunce_platform::fs::write(&path, &bytes).unwrap();
     let files = [
         egui::DroppedFile { path: Some(path.clone()), ..Default::default() },
         egui::DroppedFile { name: "screenshot.png".into(), bytes: Some(bytes.into()), ..Default::default() },
@@ -184,16 +180,16 @@ fn dropping_a_screenshot_inserts_it_into_the_current_document() {
         s.cmd_key(Key::Z);
         assert_eq!(s.ids(), before);
     }
-    std::fs::remove_file(path).unwrap();
+    dunce_platform::fs::remove_file(path).unwrap();
 }
 
 #[test]
 fn opening_an_svg_creates_a_new_document_with_the_svg_on_page_1() {
     let path = tmp("opened.svg");
-    std::fs::write(&path, ICON).unwrap();
+    dunce_platform::fs::write(&path, ICON).unwrap();
     let mut s = Sim::new();
     s.app_mut().open_path(path.clone());
-    std::fs::remove_file(&path).ok();
+    dunce_platform::fs::remove_file(&path).ok();
     let app = s.app();
     assert_eq!(app.doc.pages.len(), 1);
     let page = app.doc.get(app.doc.pages[0]).unwrap();
@@ -211,11 +207,11 @@ fn opening_an_svg_creates_a_new_document_with_the_svg_on_page_1() {
 #[test]
 fn a_broken_svg_file_leaves_the_document_alone_and_says_why() {
     let path = tmp("broken.svg");
-    std::fs::write(&path, "<svg").unwrap();
+    dunce_platform::fs::write(&path, "<svg").unwrap();
     let mut s = Sim::new();
     let before = s.ids();
     s.app_mut().open_path(path.clone());
-    std::fs::remove_file(&path).ok();
+    dunce_platform::fs::remove_file(&path).ok();
     assert_eq!(s.ids(), before);
     assert!(s.app().toast.as_ref().is_some_and(|t| t.error && t.text.contains("Cannot import SVG")));
 }

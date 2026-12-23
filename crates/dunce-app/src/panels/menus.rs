@@ -240,8 +240,7 @@ pub fn run(app: &mut App, ctx: &Context, a: Action) {
             app.comments.close_popovers();
         }
         Action::PasteHere => crate::clipboard::external::paste(app, None),
-        Action::Paste if cfg!(feature = "design-app") => crate::clipboard::external::paste(app, None),
-        Action::Paste => app.paste(None),
+        Action::Paste => crate::clipboard::external::paste(app, None),
         Action::CopyFormat(kind) => {
             if let [id] = app.selection.as_slice() {
                 super::export::copy_as(app, *id, kind);

@@ -2,7 +2,7 @@ use super::*;
 
 #[test]
 fn organization_switching_persists_selection_and_separates_projects() {
-    let root = std::env::temp_dir().join(format!("dunce-workspace-{}", new_id()));
+    let root = dunce_platform::temp_dir().join(format!("dunce-workspace-{}", new_id()));
     let mut workspace = Workspace::open(root.clone()).unwrap();
     Library::open(workspace.active_root()).unwrap().create_project("Local project").unwrap();
     let first = workspace.create("First organization").unwrap();

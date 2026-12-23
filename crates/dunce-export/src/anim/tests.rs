@@ -323,12 +323,12 @@ fn png_zip_lists_every_frame() {
 fn png_dir_writes_numbered_files() {
     let (d, _p, frame, _) = slide_doc(300, 10, true);
     let mut a = Animation::new(&d, frame, 1.0).unwrap();
-    let dir = std::env::temp_dir().join(format!("dunce-anim-{}", std::process::id()));
+    let dir = dunce_platform::temp_dir().join(format!("dunce-anim-{}", dunce_platform::process_id()));
     let paths = write_png_dir(&mut a, 10, "f", &dir, None).unwrap();
     assert_eq!(paths.len(), 3);
     let pm = tiny_skia::Pixmap::load_png(&paths[2]).unwrap();
     assert_eq!((pm.width(), pm.height()), (100, 60));
-    std::fs::remove_dir_all(&dir).unwrap();
+    dunce_platform::fs::remove_dir_all(&dir).unwrap();
 }
 
 // ------------------------------------------------------------------------------- WebM
@@ -459,7 +459,7 @@ fn webm_quality_maps_to_the_quantizer() {
 fn write_samples() {
     let Ok(dir) = std::env::var("DUNCE_ANIM_OUT") else { return };
     let dir = std::path::PathBuf::from(dir);
-    std::fs::create_dir_all(&dir).unwrap();
+    dunce_platform::fs::create_dir_all(&dir).unwrap();
     let (mut d, _page, frame, sq) = slide_doc(2000, 60, true);
     d.get_mut(frame).unwrap().size = Vec2::new(640.0, 360.0);
     d.get_mut(sq).unwrap().size = Vec2::new(120.0, 120.0);
@@ -474,20 +474,20 @@ fn write_samples() {
     d.get_mut(sq).unwrap().motion.tracks.retain(|t| t.property != AnimProperty::FillColor);
     {
         let mut a = Animation::new(&d, frame, 1.0).unwrap();
-        let t = std::time::Instant::now();
+        let t = dunce_platform::time::Instant::now();
         let (bytes, st) = encode_gif(&mut a, &GifOptions { fps: 30, ..Default::default() }, None).unwrap();
         println!("sample.gif: {} bytes, {:?} ({} of {} frames stored, palette {})", bytes.len(), t.elapsed(), st.frames_written, st.frames, st.palette_colors);
-        std::fs::write(dir.join("sample.gif"), bytes).unwrap();
+        dunce_platform::fs::write(dir.join("sample.gif"), bytes).unwrap();
     }
     for fps in [30, 60] {
         let mut a = Animation::new(&d, frame, 1.0).unwrap();
-        let t = std::time::Instant::now();
+        let t = dunce_platform::time::Instant::now();
         let bytes = encode_webm(&mut a, &WebmOptions { fps, ..Default::default() }, None).unwrap();
         println!("sample{fps}.webm: {} bytes, {:?}", bytes.len(), t.elapsed());
-        std::fs::write(dir.join(format!("sample{fps}.webm")), bytes).unwrap();
+        dunce_platform::fs::write(dir.join(format!("sample{fps}.webm")), bytes).unwrap();
     }
     let mut a = Animation::new(&d, frame, 1.0).unwrap();
-    let mut f = std::fs::File::create(dir.join("sample.zip")).unwrap();
+    let mut f = dunce_platform::fs::File::create(dir.join("sample.zip")).unwrap();
     write_png_zip(&mut a, 15, "sample", &mut f, None).unwrap();
 }
 
@@ -501,7 +501,7 @@ fn bench_webm() {
         d.get_mut(frame).unwrap().size = Vec2::new(w, h);
         for speed in [10, 9, 8] {
             let mut a = Animation::new(&d, frame, 1.0).unwrap();
-            let t = std::time::Instant::now();
+            let t = dunce_platform::time::Instant::now();
             let bytes = encode_webm(&mut a, &WebmOptions { fps: 30, speed, ..Default::default() }, None).unwrap();
             println!("{w}x{h} speed {speed}: {} bytes, {:?} for 30 frames", bytes.len(), t.elapsed());
         }

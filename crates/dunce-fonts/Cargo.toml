@@ -11,9 +11,12 @@ default = ["net"]
 net = ["dep:ureq"]
 
 [dependencies]
+dunce-platform.workspace = true
 dunce-doc.workspace = true
 dirs = "5"
 serde.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true
+
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 ureq = { version = "2", optional = true }

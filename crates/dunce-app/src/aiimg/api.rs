@@ -9,6 +9,9 @@ use serde_json::{json, Value};
 use std::io::Read;
 use std::time::Duration;
 
+#[cfg(target_arch = "wasm32")]
+const DESKTOP_ONLY: &str = "AI images work in the desktop app only";
+
 pub const BASE: &str = "https://openrouter.ai/api/v1";
 /// Generation can take a minute or two.
 const TIMEOUT: Duration = Duration::from_secs(240);
@@ -35,14 +38,17 @@ pub struct Request {
     pub references: Vec<Vec<u8>>,
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 fn agent() -> ureq::Agent {
     ureq::AgentBuilder::new().timeout_connect(Duration::from_secs(20)).timeout(TIMEOUT).build()
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 fn headers(r: ureq::Request, key: &str) -> ureq::Request {
     r.set("Authorization", &format!("Bearer {key}")).set("HTTP-Referer", "https://github.com/dinesh175/Dunce-design").set("X-Title", "Dunce Design")
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 fn read_json(r: ureq::Response, cap: u64) -> Result<Value, String> {
     let mut text = String::new();
     r.into_reader().take(cap + 1).read_to_string(&mut text).map_err(|e| format!("OpenRouter's answer could not be read ({e})"))?;
@@ -52,6 +58,7 @@ fn read_json(r: ureq::Response, cap: u64) -> Result<Value, String> {
     serde_json::from_str(&text).map_err(|_| "OpenRouter's answer is not JSON".to_string())
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 /// What went wrong, in words a person can act on.
 fn failure(e: ureq::Error) -> String {
     match e {
@@ -103,6 +110,12 @@ pub fn parse_models(v: &Value) -> Vec<Model> {
     out
 }
 
+#[cfg(target_arch = "wasm32")]
+pub fn list_models(_base: &str, _key: &str) -> Result<Vec<Model>, String> {
+    Err(DESKTOP_ONLY.into())
+}
+
+#[cfg(not(target_arch = "wasm32"))]
 pub fn list_models(base: &str, key: &str) -> Result<Vec<Model>, String> {
     let r = headers(agent().get(&format!("{base}/images/models")), key).call().map_err(failure)?;
     let models = parse_models(&read_json(r, MAX_LISTING)?);
@@ -141,7 +154,13 @@ pub fn parse_image(v: &Value) -> Result<Vec<u8>, String> {
     base64::engine::general_purpose::STANDARD.decode(b64.trim()).map_err(|_| "The model returned an image that could not be decoded".to_string())
 }
 
+#[cfg(target_arch = "wasm32")]
+pub fn generate(_base: &str, _key: &str, _req: &Request) -> Result<Vec<u8>, String> {
+    Err(DESKTOP_ONLY.into())
+}
+
 /// Generates one image and returns its file bytes.
+#[cfg(not(target_arch = "wasm32"))]
 pub fn generate(base: &str, key: &str, req: &Request) -> Result<Vec<u8>, String> {
     let r =
         headers(agent().post(&format!("{base}/images")), key).set("Content-Type", "application/json").send_string(&body(req).to_string()).map_err(failure)?;

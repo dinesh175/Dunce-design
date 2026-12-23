@@ -190,7 +190,7 @@ impl Session {
                 .flatten()
                 .map(|e| e.path())
                 .filter(|p| {
-                    p.extension().is_some_and(|x| (x.eq_ignore_ascii_case("dunce") || x.eq_ignore_ascii_case("desigma"))) && p.is_file() && self.stays_inside(p)
+                    p.extension().is_some_and(|x| x.eq_ignore_ascii_case("dunce") || x.eq_ignore_ascii_case("desigma")) && p.is_file() && self.stays_inside(p)
                 })
                 .filter_map(|p| p.file_stem().and_then(|s| s.to_str()).map(str::to_string))
                 .collect();

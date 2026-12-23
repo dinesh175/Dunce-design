@@ -17,14 +17,14 @@ fn call(port: u16, token: &str, name: &str, args: Value) -> (u16, Value) {
 /// Runs `f` on a worker while pumping frames until it finishes.
 fn with_frames<T: Send + 'static>(s: &mut Sim, f: impl FnOnce() -> T + Send + 'static) -> T {
     let (send, receive) = std::sync::mpsc::channel();
-    std::thread::spawn(move || send.send(f()).unwrap());
-    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(8);
+    dunce_platform::thread::spawn(move || send.send(f()).unwrap());
+    let deadline = dunce_platform::time::Instant::now() + std::time::Duration::from_secs(8);
     loop {
         s.frame(vec![]);
         if let Ok(v) = receive.try_recv() {
             return v;
         }
-        assert!(std::time::Instant::now() < deadline, "bridge request did not complete");
+        assert!(dunce_platform::time::Instant::now() < deadline, "bridge request did not complete");
         std::thread::sleep(std::time::Duration::from_millis(5));
     }
 }
@@ -145,8 +145,8 @@ fn bridge_move_lays_out_the_parent_it_left_and_the_one_it_joined() {
 fn preference_toggle_starts_the_bridge_saves_the_flag_and_the_pill_turns_it_off() {
     use crate::comments::settings;
     use crate::panels::menus::{self, Action};
-    let dir = std::env::temp_dir().join(format!("dunce_bridge_pref_{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
+    let dir = dunce_platform::temp_dir().join(format!("dunce_bridge_pref_{}", dunce_platform::process_id()));
+    let _ = dunce_platform::fs::remove_dir_all(&dir);
     let mut s = Sim::with(Options { library: Some(dir.clone()), ..Default::default() });
     let ctx = s.ctx.clone();
     menus::run(&mut s.shell.app, &ctx, Action::ToggleAgentBridge);
@@ -164,7 +164,7 @@ fn preference_toggle_starts_the_bridge_saves_the_flag_and_the_pill_turns_it_off(
     menus::run(&mut s.shell.app, &ctx, Action::ToggleAgentBridge);
     assert!(s.app().bridge.bridge.is_none());
     assert_eq!(settings::load_flag(&dir, crate::bridge::FLAG), Some(false));
-    let _ = std::fs::remove_dir_all(&dir);
+    let _ = dunce_platform::fs::remove_dir_all(&dir);
 }
 
 #[test]
@@ -175,15 +175,15 @@ fn bridge_answers_while_the_window_is_hidden() {
     let b = s.app().bridge.bridge.as_ref().unwrap();
     let (port, token) = (b.port(), b.token().to_string());
     let (send, receive) = std::sync::mpsc::channel();
-    std::thread::spawn(move || send.send(call(port, &token, "dunce_get_document", json!({}))).unwrap());
+    dunce_platform::thread::spawn(move || send.send(call(port, &token, "dunce_get_document", json!({}))).unwrap());
     // a minimized window gets `logic` only, never `ui`
-    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(8);
+    let deadline = dunce_platform::time::Instant::now() + std::time::Duration::from_secs(8);
     let (status, body) = loop {
         eframe::App::logic(&mut s.shell, &ctx, &mut eframe::Frame::_new_kittest());
         if let Ok(v) = receive.try_recv() {
             break v;
         }
-        assert!(std::time::Instant::now() < deadline, "hidden editor never answered");
+        assert!(dunce_platform::time::Instant::now() < deadline, "hidden editor never answered");
         std::thread::sleep(std::time::Duration::from_millis(5));
     };
     assert_eq!(status, 200, "{body}");
@@ -227,9 +227,9 @@ fn bridge_edits_are_laid_out_and_selection_follows_the_page() {
 
 #[test]
 fn bridge_file_tools_act_on_the_editor_document() {
-    let dir = std::env::temp_dir().join(format!("dunce_bridge_files_{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = dunce_platform::temp_dir().join(format!("dunce_bridge_files_{}", dunce_platform::process_id()));
+    let _ = dunce_platform::fs::remove_dir_all(&dir);
+    dunce_platform::fs::create_dir_all(&dir).unwrap();
     let mut s = Sim::new();
     let ctx = s.ctx.clone();
     s.shell.app.start_bridge(&ctx).unwrap();
@@ -240,7 +240,7 @@ fn bridge_file_tools_act_on_the_editor_document() {
     let png = dir.join("shot.png");
     let (status, body) = send(&mut s, "dunce_export_image", json!({"node_id":id,"path":png}));
     assert_eq!(status, 200, "{body}");
-    assert!(std::fs::read(&png).unwrap().starts_with(b"\x89PNG"));
+    assert!(dunce_platform::fs::read(&png).unwrap().starts_with(b"\x89PNG"));
 
     // save writes a copy: the editor keeps its own path, and nothing is overwritten
     let path = s.app().file_path.clone();
@@ -275,5 +275,5 @@ fn bridge_file_tools_act_on_the_editor_document() {
     let err = s.shell.app.bridge_call("dunce_get_document", json!({})).unwrap_err();
     assert!(err.contains("busy"), "{err}");
     s.shell.app.home = None;
-    let _ = std::fs::remove_dir_all(&dir);
+    let _ = dunce_platform::fs::remove_dir_all(&dir);
 }

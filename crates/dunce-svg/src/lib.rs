@@ -190,10 +190,10 @@ fn linked_image(base: &Path, href: &str) -> Option<usvg::ImageKind> {
     let rel = href.split(['?', '#']).next()?;
     let rel = percent_decode(rel)?;
     let path = base.join(rel).canonicalize().ok()?;
-    if !path.starts_with(base) || std::fs::metadata(&path).ok()?.len() > MAX_LINKED_IMAGE {
+    if !path.starts_with(base) || dunce_platform::fs::metadata(&path).ok()?.len() > MAX_LINKED_IMAGE {
         return None;
     }
-    let data = Arc::new(std::fs::read(&path).ok()?);
+    let data = Arc::new(dunce_platform::fs::read(&path).ok()?);
     let kind = match data.as_slice() {
         [0x89, b'P', b'N', b'G', ..] => usvg::ImageKind::PNG(data),
         [0xFF, 0xD8, 0xFF, ..] => usvg::ImageKind::JPEG(data),

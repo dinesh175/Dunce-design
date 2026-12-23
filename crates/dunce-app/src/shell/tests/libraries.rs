@@ -7,8 +7,8 @@ use dunce_doc::{instances_of, library_instance_info, Command, NodeKind, Override
 use std::path::{Path, PathBuf};
 
 fn tmp(name: &str) -> PathBuf {
-    let p = std::env::temp_dir().join(format!("dunce-ui-libs-{name}-{}", dunce_library::new_id()));
-    let _ = std::fs::remove_dir_all(&p);
+    let p = dunce_platform::temp_dir().join(format!("dunce-ui-libs-{name}-{}", dunce_library::new_id()));
+    let _ = dunce_platform::fs::remove_dir_all(&p);
     p
 }
 
@@ -64,11 +64,11 @@ fn modal_publishes_this_file_and_lists_the_library() {
     a.shell.app.refresh_libraries();
     frames(&mut a, 2);
     assert!(a.app().libs.changes.is_empty());
-    let before = std::fs::read_dir(root.join("libraries").join(&info.library_id)).unwrap().count();
+    let before = dunce_platform::fs::read_dir(root.join("libraries").join(&info.library_id)).unwrap().count();
     let b = a.rect_of("lib-publish");
     a.click(b.center());
-    assert_eq!(std::fs::read_dir(root.join("libraries").join(&info.library_id)).unwrap().count(), before, "disabled button does not republish");
-    let _ = std::fs::remove_dir_all(root);
+    assert_eq!(dunce_platform::fs::read_dir(root.join("libraries").join(&info.library_id)).unwrap().count(), before, "disabled button does not republish");
+    let _ = dunce_platform::fs::remove_dir_all(root);
 }
 
 #[test]
@@ -87,7 +87,7 @@ fn changelog_lists_changed_assets_since_last_publish() {
     let b = a.rect_of("lib-publish");
     a.click(b.center());
     assert_eq!(a.app().doc.library.published.as_ref().unwrap().version, 2);
-    let _ = std::fs::remove_dir_all(root);
+    let _ = dunce_platform::fs::remove_dir_all(root);
 }
 
 #[test]
@@ -179,7 +179,7 @@ fn enable_library_drag_component_and_review_updates() {
     assert_eq!(b.app().doc.get(inst).unwrap().size.x, w0);
     assert_eq!(b.app().doc.library.enabled[0].version, 1);
 
-    let _ = std::fs::remove_dir_all(root);
+    let _ = dunce_platform::fs::remove_dir_all(root);
 }
 
 #[test]
@@ -222,7 +222,7 @@ fn update_all_and_dismissing_the_banner() {
     assert_eq!(b.app().doc.library.enabled[0].version, 2);
     let comp = b.app().doc.library.external.values().find_map(|e| e.node).unwrap();
     assert!(!instances_of(&b.app().doc, dunce_doc::components_of(&b.app().doc, comp)[0]).is_empty());
-    let _ = std::fs::remove_dir_all(root);
+    let _ = dunce_platform::fs::remove_dir_all(root);
 }
 
 #[test]
@@ -261,7 +261,7 @@ fn removed_library_assets_are_flagged_in_the_review() {
     b.rect_of("lib-upd:Primary button");
     // The local copy stays and instances keep working.
     assert!(b.app().doc.library.external.contains_key(&dunce_doc::local_key(&lib_id, &key)));
-    let _ = std::fs::remove_dir_all(root);
+    let _ = dunce_platform::fs::remove_dir_all(root);
 }
 
 #[test]
@@ -284,7 +284,7 @@ fn go_to_main_of_unavailable_library_shows_a_read_only_preview() {
     b.click(done.center());
     frames(&mut b, 2);
     assert!(b.app().libs.preview.is_none());
-    let _ = std::fs::remove_dir_all(root);
+    let _ = dunce_platform::fs::remove_dir_all(root);
 }
 
 /// File "A" with a red color variable and a red color style, published.
@@ -370,7 +370,7 @@ fn library_variables_bind_through_the_picker_in_one_undo_step() {
     b.key(Key::Z);
     b.mods = egui::Modifiers::NONE;
     assert_eq!(box_pixel(&b, id), [255, 0, 0]);
-    let _ = std::fs::remove_dir_all(root);
+    let _ = dunce_platform::fs::remove_dir_all(root);
 }
 
 #[test]
@@ -396,7 +396,7 @@ fn color_picker_libraries_tab_lists_library_styles_and_applies_one_undoably() {
     assert!(b.app().doc.get(id).unwrap().style_refs.is_empty());
     assert!(b.app().doc.library.external.is_empty());
     assert_eq!(box_pixel(&b, id), [255, 255, 255]);
-    let _ = std::fs::remove_dir_all(root);
+    let _ = dunce_platform::fs::remove_dir_all(root);
 }
 
 #[test]
@@ -439,7 +439,7 @@ fn updating_a_library_style_is_undoable() {
     b.cmd_key(Key::Z);
     assert_eq!(format!("{:?}", b.app().doc.styles[&local]), format!("{red:?}"), "undo restores the previous style");
     assert_eq!(box_pixel(&b, id), [255, 0, 0]);
-    let _ = std::fs::remove_dir_all(root);
+    let _ = dunce_platform::fs::remove_dir_all(root);
 }
 
 #[test]
@@ -477,7 +477,7 @@ fn shared_libraries_follow_the_projects_library_root_and_open_its_files() {
     assert_eq!(s.app().lib_file.as_ref().unwrap().id, consumer);
     assert_eq!(s.app().page, page);
     assert_eq!(s.app().selection, vec![inst]);
-    let _ = std::fs::remove_dir_all(root);
+    let _ = dunce_platform::fs::remove_dir_all(root);
 }
 
 #[test]
@@ -515,5 +515,5 @@ fn a_main_component_placed_in_another_project_file_cannot_be_deleted() {
     s.key(Key::Delete);
     assert!(s.app().doc.get(main).is_some(), "used by another file of the project");
     assert_eq!(s.app().toast.as_ref().map(|t| t.text.as_str()), Some(crate::ops::MAIN_IN_USE));
-    let _ = std::fs::remove_dir_all(root);
+    let _ = dunce_platform::fs::remove_dir_all(root);
 }

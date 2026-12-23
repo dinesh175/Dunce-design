@@ -223,8 +223,8 @@ mod tests {
 
     #[test]
     fn script_fonts_come_from_their_own_subset_via_a_temp_cache() {
-        let dir = std::env::temp_dir().join(format!("dunce-script-fonts-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
+        let dir = dunce_platform::temp_dir().join(format!("dunce-script-fonts-{}", dunce_platform::process_id()));
+        let _ = dunce_platform::fs::remove_dir_all(&dir);
         let hits = Arc::new(Mutex::new(Vec::new()));
         let cache = mock_cache(&dir, hits.clone());
         let mut doc = Document::new("t");
@@ -248,7 +248,7 @@ mod tests {
         // and an installed copy is skipped
         let skipped = ensure_fonts_with(&doc, &FontCache::with_dir(&dir).offline(), |f| f == "Noto Sans Hebrew");
         assert!(skipped.loaded.is_empty() && skipped.skipped.iter().any(|r| r.family == "Noto Sans Hebrew"));
-        let _ = std::fs::remove_dir_all(&dir);
+        let _ = dunce_platform::fs::remove_dir_all(&dir);
     }
 
     #[test]
@@ -257,7 +257,7 @@ mod tests {
         let page = doc.add_page("p");
         let id = doc.alloc_id();
         doc.insert(page, Node::text(id, Rect::new(0.0, 0.0, 10.0, 10.0), "\u{0928}\u{092E}\u{0938}\u{094D}\u{0924}\u{0947}", TextStyle::default())).unwrap();
-        let dir = std::env::temp_dir().join(format!("dunce-script-fonts-offline-{}", std::process::id()));
+        let dir = dunce_platform::temp_dir().join(format!("dunce-script-fonts-offline-{}", dunce_platform::process_id()));
         let r = ensure_fonts_with(&doc, &FontCache::with_dir(&dir).offline(), |_| false);
         assert_eq!(r.failed.len(), 1);
         assert_eq!(r.failed[0].0.family, "Noto Sans Devanagari");

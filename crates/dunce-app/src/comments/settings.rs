@@ -18,7 +18,7 @@ pub fn os_user_name() -> String {
 }
 
 fn read(root: &Path) -> serde_json::Map<String, serde_json::Value> {
-    std::fs::read_to_string(root.join(FILE))
+    dunce_platform::fs::read_to_string(root.join(FILE))
         .ok()
         .and_then(|t| serde_json::from_str::<serde_json::Value>(&t).ok())
         .and_then(|v| v.as_object().cloned())
@@ -74,9 +74,9 @@ mod tests {
     use super::*;
 
     fn tmp(tag: &str) -> std::path::PathBuf {
-        let p = std::env::temp_dir().join(format!("dunce_settings_{}_{tag}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&p);
-        std::fs::create_dir_all(&p).unwrap();
+        let p = dunce_platform::temp_dir().join(format!("dunce_settings_{}_{tag}", dunce_platform::process_id()));
+        let _ = dunce_platform::fs::remove_dir_all(&p);
+        dunce_platform::fs::create_dir_all(&p).unwrap();
         p
     }
 
@@ -84,15 +84,15 @@ mod tests {
     fn author_roundtrip_keeps_other_keys() {
         let d = tmp("a");
         assert_eq!(load_author(&d), None);
-        std::fs::write(d.join(FILE), r#"{"theme":"dark","author":"old"}"#).unwrap();
+        dunce_platform::fs::write(d.join(FILE), r#"{"theme":"dark","author":"old"}"#).unwrap();
         assert_eq!(load_author(&d).as_deref(), Some("old"));
         save_author(&d, "  Kir ").unwrap();
         assert_eq!(load_author(&d).as_deref(), Some("Kir"));
-        let v: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(d.join(FILE)).unwrap()).unwrap();
+        let v: serde_json::Value = serde_json::from_str(&dunce_platform::fs::read_to_string(d.join(FILE)).unwrap()).unwrap();
         assert_eq!(v["theme"], "dark");
         save_author(&d, "").unwrap();
         assert_eq!(load_author(&d), None);
-        let _ = std::fs::remove_dir_all(&d);
+        let _ = dunce_platform::fs::remove_dir_all(&d);
     }
 
     #[test]
@@ -103,17 +103,17 @@ mod tests {
         save_string(&d, "skip_update", "0.1.0-alpha.8").unwrap();
         assert_eq!(load_string(&d, "skip_update").as_deref(), Some("0.1.0-alpha.8"));
         assert_eq!(load_flag(&d, "use_gpu"), Some(false));
-        let _ = std::fs::remove_dir_all(&d);
+        let _ = dunce_platform::fs::remove_dir_all(&d);
     }
 
     #[test]
     fn broken_settings_file_is_ignored() {
         let d = tmp("b");
-        std::fs::write(d.join(FILE), "{ nope").unwrap();
+        dunce_platform::fs::write(d.join(FILE), "{ nope").unwrap();
         assert_eq!(load_author(&d), None);
         save_author(&d, "Ann").unwrap();
         assert_eq!(load_author(&d).as_deref(), Some("Ann"));
-        let _ = std::fs::remove_dir_all(&d);
+        let _ = dunce_platform::fs::remove_dir_all(&d);
     }
 
     #[test]

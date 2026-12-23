@@ -365,15 +365,15 @@ impl TmpDir {
     fn new() -> Self {
         static N: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
         let n = N.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
-        let p = std::env::temp_dir().join(format!("dunce_dev_ui_{}_{n}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&p);
+        let p = dunce_platform::temp_dir().join(format!("dunce_dev_ui_{}_{n}", dunce_platform::process_id()));
+        let _ = dunce_platform::fs::remove_dir_all(&p);
         Self(p)
     }
 }
 
 impl Drop for TmpDir {
     fn drop(&mut self) {
-        let _ = std::fs::remove_dir_all(&self.0);
+        let _ = dunce_platform::fs::remove_dir_all(&self.0);
     }
 }
 

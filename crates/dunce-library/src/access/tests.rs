@@ -40,7 +40,7 @@ fn organizations_cannot_inherit_each_others_projects_or_grants() {
 
 #[test]
 fn access_snapshot_preserves_grants_and_uses_runtime_platform_admins() {
-    let dir = std::env::temp_dir().join(format!("dunce-access-{}", crate::new_id()));
+    let dir = dunce_platform::temp_dir().join(format!("dunce-access-{}", crate::new_id()));
     let path = dir.join("catalog.json");
     let mut policy = OrganizationAccess::load(&path, ["old-admin".into()]).unwrap();
     policy.create_organization("old-admin", "org".into(), "org-admin".into()).unwrap();
@@ -50,7 +50,7 @@ fn access_snapshot_preserves_grants_and_uses_runtime_platform_admins() {
     policy.set_grant("org-admin", "org", "project", Principal::Account("guest".into()), Some(Access::View)).unwrap();
     policy.save(&path).unwrap();
     let mut loaded = OrganizationAccess::load(&path, ["new-admin".into()]).unwrap();
-    std::fs::remove_dir_all(&dir).unwrap();
+    dunce_platform::fs::remove_dir_all(&dir).unwrap();
 
     assert_eq!(loaded.effective_access("lead", "org", "project"), Some(Access::Edit));
     assert_eq!(loaded.effective_access("guest", "org", "project"), Some(Access::View));

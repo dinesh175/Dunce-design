@@ -216,11 +216,11 @@ fn device_dropdown_and_background_swatch() {
 fn device_survives_save_and_load_and_letterboxes_the_presented_frame() {
     let mut s = proto_sim(None);
     pick(&mut s, "proto-device", 1);
-    let mut path = std::env::temp_dir();
-    path.push(format!("dunce_device_{}", std::process::id()));
+    let mut path = dunce_platform::temp_dir();
+    path.push(format!("dunce_device_{}", dunce_platform::process_id()));
     let p = crate::io::save_path(&s.app().doc, &path).unwrap();
     let back = crate::io::load_path(&p).unwrap();
-    std::fs::remove_file(p).ok();
+    dunce_platform::fs::remove_file(p).ok();
     assert_eq!(back.prototype_device, s.app().doc.prototype_device);
 
     s.shell.app.doc.prototype_device.background = Some(Color::rgba(10, 20, 30, 255));

@@ -1560,7 +1560,6 @@ checksum = "d8b14ccef22fc6f5a8f4d7d768562a182c04ce9a3b3157b91390b52ddfdf1a76"
 name = "dunce-app"
 version = "0.1.0"
 dependencies = [
- "arboard",
  "base64 0.22.1",
  "cosmic-text",
  "dirs",
@@ -1575,6 +1574,7 @@ dependencies = [
  "dunce-mcp",
  "dunce-net",
  "dunce-pen",
+ "dunce-platform",
  "dunce-render",
  "dunce-svg",
  "eframe",
@@ -1587,7 +1587,6 @@ dependencies = [
  "open",
  "openh264",
  "resvg",
- "rfd",
  "roxmltree",
  "semver",
  "serde",
@@ -1597,6 +1596,9 @@ dependencies = [
  "ureq",
  "url",
  "uuid",
+ "wasm-bindgen",
+ "web-sys",
+ "wgpu",
  "winresource",
  "zip",
 ]
@@ -1627,6 +1629,7 @@ dependencies = [
 name = "dunce-doc"
 version = "0.1.0"
 dependencies = [
+ "dunce-platform",
  "regex",
  "serde",
  "serde_json",
@@ -1649,6 +1652,7 @@ dependencies = [
  "base64 0.22.1",
  "color_quant",
  "dunce-doc",
+ "dunce-platform",
  "dunce-render",
  "flate2",
  "gif",
@@ -1678,6 +1682,7 @@ version = "0.1.0"
 dependencies = [
  "dirs",
  "dunce-doc",
+ "dunce-platform",
  "serde",
  "serde_json",
  "thiserror 2.0.21",
@@ -1691,6 +1696,7 @@ dependencies = [
  "bytemuck",
  "dunce-diff",
  "dunce-doc",
+ "dunce-platform",
  "dunce-render",
  "image",
  "lyon_tessellation",
@@ -1706,6 +1712,7 @@ dependencies = [
  "dunce-doc",
  "dunce-fig",
  "dunce-pen",
+ "dunce-platform",
  "dunce-svg",
  "serde",
  "serde_json",
@@ -1720,6 +1727,7 @@ dependencies = [
  "dunce-engine",
  "dunce-export",
  "dunce-library",
+ "dunce-platform",
  "dunce-svg",
  "rmcp",
  "serde",
@@ -1749,6 +1757,7 @@ dependencies = [
  "dunce-doc",
  "dunce-engine",
  "dunce-fig",
+ "dunce-platform",
  "dunce-render",
  "image",
  "serde_json",
@@ -1774,6 +1783,7 @@ dependencies = [
  "cosmic-text",
  "dunce-doc",
  "dunce-fonts",
+ "dunce-platform",
  "i_overlay",
  "image",
  "rayon",
@@ -1802,6 +1812,7 @@ dependencies = [
  "dunce-doc",
  "dunce-export",
  "dunce-fonts",
+ "dunce-platform",
  "dunce-render",
  "image",
  "resvg",

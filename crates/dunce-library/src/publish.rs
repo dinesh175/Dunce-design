@@ -78,7 +78,7 @@ fn safe_id(s: &str) -> String {
 
 /// Current UTC time as RFC 3339 ("2026-01-02T03:04:05Z").
 pub fn now_rfc3339() -> String {
-    let secs = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0) as i64;
+    let secs = dunce_platform::time::SystemTime::now().duration_since(dunce_platform::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0) as i64;
     let (days, rem) = (secs.div_euclid(86400), secs.rem_euclid(86400));
     // Civil-from-days (Howard Hinnant).
     let z = days + 719_468;
@@ -95,13 +95,13 @@ pub fn now_rfc3339() -> String {
 
 fn write_atomic(path: &Path, bytes: &[u8]) -> Result<()> {
     let tmp = path.with_extension("tmp");
-    std::fs::write(&tmp, bytes)?;
-    std::fs::rename(&tmp, path)?;
+    dunce_platform::fs::write(&tmp, bytes)?;
+    dunce_platform::fs::rename(&tmp, path)?;
     Ok(())
 }
 
 fn read_or_not_found(p: &Path, what: impl FnOnce() -> String) -> Result<String> {
-    std::fs::read_to_string(p).map_err(|e| if e.kind() == std::io::ErrorKind::NotFound { LibraryError::NotFound(what()) } else { e.into() })
+    dunce_platform::fs::read_to_string(p).map_err(|e| if e.kind() == std::io::ErrorKind::NotFound { LibraryError::NotFound(what()) } else { e.into() })
 }
 
 impl Library {
@@ -122,7 +122,7 @@ impl Library {
     pub fn publish_library(&self, file_id_or_name: &str, doc: &Document, description: &str) -> Result<PublishInfo> {
         let id = doc.library.published.as_ref().map(|p| p.library_id.clone()).filter(|s| !s.is_empty()).unwrap_or_else(|| safe_id(file_id_or_name));
         let dir = self.library_dir(&id);
-        std::fs::create_dir_all(&dir)?;
+        dunce_platform::fs::create_dir_all(&dir)?;
         let mut index = self.library_index(&id).unwrap_or(LibraryIndex {
             id: id.clone(),
             name: doc.name.clone(),
@@ -180,12 +180,12 @@ impl Library {
     pub fn list_libraries(&self) -> Result<Vec<LibraryIndex>> {
         let mut out = Vec::new();
         let root = self.path("libraries");
-        if !root.is_dir() {
+        if !dunce_platform::fs::is_dir(&root) {
             return Ok(out);
         }
-        for e in std::fs::read_dir(root)? {
+        for e in dunce_platform::fs::read_dir(root)? {
             let e = e?;
-            if !e.path().is_dir() {
+            if !dunce_platform::fs::is_dir(e.path()) {
                 continue;
             }
             if let Ok(idx) = self.library_index(&e.file_name().to_string_lossy()) {
@@ -210,25 +210,25 @@ impl Library {
     /// [`Library::restore_library`]). Files that enabled it keep their copies.
     pub fn unpublish(&self, id: &str) -> Result<()> {
         let src = self.library_dir(id);
-        if !src.is_dir() {
+        if !dunce_platform::fs::is_dir(&src) {
             return Err(LibraryError::NotFound(format!("library {id}")));
         }
         let trash = self.path("trash/libraries");
-        std::fs::create_dir_all(&trash)?;
+        dunce_platform::fs::create_dir_all(&trash)?;
         let mut dst = trash.join(safe_id(id));
         let mut n = 1;
-        while dst.exists() {
+        while dunce_platform::fs::exists(&dst) {
             dst = trash.join(format!("{}-{n}", safe_id(id)));
             n += 1;
         }
-        std::fs::rename(src, dst)?;
+        dunce_platform::fs::rename(src, dst)?;
         Ok(())
     }
 
     /// Restores the most recently unpublished copy of a library.
     pub fn restore_library(&self, id: &str) -> Result<()> {
         let dst = self.library_dir(id);
-        if dst.exists() {
+        if dunce_platform::fs::exists(&dst) {
             return Err(LibraryError::Invalid(format!("library {id} is already published")));
         }
         let trash = self.path("trash/libraries");
@@ -237,7 +237,7 @@ impl Library {
         let mut n = 0;
         loop {
             let p = if n == 0 { trash.join(&base) } else { trash.join(format!("{base}-{n}")) };
-            if p.exists() {
+            if dunce_platform::fs::exists(&p) {
                 best = Some(p);
             } else if n > 0 {
                 break;
@@ -246,9 +246,9 @@ impl Library {
         }
         let src = best.ok_or_else(|| LibraryError::NotFound(format!("library {id} in trash")))?;
         if let Some(parent) = dst.parent() {
-            std::fs::create_dir_all(parent)?;
+            dunce_platform::fs::create_dir_all(parent)?;
         }
-        std::fs::rename(src, dst)?;
+        dunce_platform::fs::rename(src, dst)?;
         Ok(())
     }
 }
@@ -264,8 +264,8 @@ mod tests {
     use dunce_doc::*;
 
     fn tmp(name: &str) -> PathBuf {
-        let p = std::env::temp_dir().join(format!("dunce-publish-{name}-{}", crate::new_id()));
-        let _ = std::fs::remove_dir_all(&p);
+        let p = dunce_platform::temp_dir().join(format!("dunce-publish-{name}-{}", crate::new_id()));
+        let _ = dunce_platform::fs::remove_dir_all(&p);
         p
     }
 
@@ -313,7 +313,7 @@ mod tests {
         assert_eq!(lib.load_snapshot("file-1", None).unwrap().version, 2);
         assert_eq!(lib.load_snapshot("file-1", Some(1)).unwrap().version, 1);
         assert!(matches!(lib.load_snapshot("file-1", Some(9)), Err(LibraryError::NotFound(_))));
-        let _ = std::fs::remove_dir_all(root);
+        let _ = dunce_platform::fs::remove_dir_all(root);
     }
 
     #[test]
@@ -326,7 +326,7 @@ mod tests {
         assert!(root.join("trash/libraries/f/index.json").exists());
         lib.restore_library("f").unwrap();
         assert_eq!(lib.list_libraries().unwrap().len(), 1);
-        let _ = std::fs::remove_dir_all(root);
+        let _ = dunce_platform::fs::remove_dir_all(root);
     }
 
     /// Publish in one file, enable in another, edit, republish, update: instance
@@ -375,6 +375,6 @@ mod tests {
         let back = Document::from_json(&b.to_json().unwrap()).unwrap();
         assert_eq!(back.library, b.library);
         assert!(pending_updates(&back, &latest).is_empty());
-        let _ = std::fs::remove_dir_all(root);
+        let _ = dunce_platform::fs::remove_dir_all(root);
     }
 }

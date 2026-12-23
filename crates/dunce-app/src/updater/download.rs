@@ -33,7 +33,13 @@ impl From<String> for Fail {
 
 type Body = Box<dyn Read + Send + Sync + 'static>;
 
+#[cfg(target_arch = "wasm32")]
+fn open(_url: &str, _max: u64, _cancel: &AtomicBool) -> Result<(Body, Option<u64>), Fail> {
+    Err(Fail::Failed("a browser gets updates by reloading the page".into()))
+}
+
 /// Opens `url` and follows redirects by hand so that each hop is checked. Returns the body and its length.
+#[cfg(not(target_arch = "wasm32"))]
 fn open(url: &str, max: u64, cancel: &AtomicBool) -> Result<(Body, Option<u64>), Fail> {
     let mut url = check_asset_url(url)?;
     for _ in 0..=MAX_HOPS {

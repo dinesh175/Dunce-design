@@ -78,9 +78,9 @@ fn write_job(doc: &Document, node: NodeId, opts: &AnimExport, name: &str, path: 
     let bytes = export_animation(doc, node, opts, name, Some(progress)).map_err(|e| e.to_string())?;
     // write next to the target first so a failed or cancelled export never leaves half a file
     let tmp = path.with_extension(format!("{}.part", opts.format.extension()));
-    std::fs::write(&tmp, &bytes).map_err(|e| format!("Cannot write {}: {e}", path.display()))?;
-    std::fs::rename(&tmp, path).map_err(|e| {
-        let _ = std::fs::remove_file(&tmp);
+    dunce_platform::fs::write(&tmp, &bytes).map_err(|e| format!("Cannot write {}: {e}", path.display()))?;
+    dunce_platform::fs::rename(&tmp, path).map_err(|e| {
+        let _ = dunce_platform::fs::remove_file(&tmp);
         format!("Cannot write {}: {e}", path.display())
     })?;
     Ok(bytes.len())
@@ -100,7 +100,7 @@ impl App {
         let name = self.doc.get(node).map(|n| n.name.clone()).filter(|n| !n.is_empty()).unwrap_or_else(|| self.doc.name.clone());
         let f = self.canvas.motion.export.opts.format;
         let file = format!("{}.{}", dunce_export::sanitize_file_name(&name), f.extension());
-        let Some(path) = rfd::FileDialog::new().add_filter(f.label(), &[f.extension()]).set_file_name(&file).save_file() else { return };
+        let Some(path) = dunce_platform::dialog::FileDialog::new().add_filter(f.label(), &[f.extension()]).set_file_name(&file).save_file() else { return };
         self.export_animation_to(node, path);
     }
 
@@ -117,7 +117,7 @@ impl App {
         let (c, d, t) = (cancel.clone(), done.clone(), total.clone());
         let out = path.clone();
         let file_name = name.clone();
-        std::thread::spawn(move || {
+        dunce_platform::thread::spawn(move || {
             let mut cb = |p: Progress| {
                 d.store(p.done, Ordering::Relaxed);
                 t.store(p.total.max(1), Ordering::Relaxed);
@@ -137,7 +137,7 @@ impl App {
                 let name = job.name.clone();
                 self.canvas.motion.export.job = None;
                 match r {
-                    Ok((path, bytes)) => self.show_toast(format!("Exported {} ({})", path.display(), human_size(bytes)), false),
+                    Ok((path, bytes)) => self.show_toast(format!("Exported {} ({})", crate::sysopen::shown(&path), human_size(bytes)), false),
                     Err(e) if e == "export cancelled" => self.show_toast(format!("Export of {name} cancelled"), false),
                     Err(e) => self.show_toast(format!("Export failed: {e}"), true),
                 }
@@ -202,7 +202,7 @@ pub fn run_cli(
     }
     let opts = AnimExport { format: fmt, fps: fps.unwrap_or(0), scale: scale.unwrap_or(1.0), gif_dither: dither, ..Default::default() };
     let name = doc.get(node).map(|n| n.name.clone()).unwrap_or_default();
-    let started = std::time::Instant::now();
+    let started = dunce_platform::time::Instant::now();
     let mut last = 0u32;
     let mut cb = |p: Progress| {
         let pct = p.done * 100 / p.total.max(1);
@@ -219,7 +219,7 @@ pub fn run_cli(
         return Ok(format!("wrote {} frames to {} in {:.1}s", files.len(), out.display(), started.elapsed().as_secs_f32()));
     }
     let bytes = export_animation(&doc, node, &opts, &name, Some(&mut cb)).map_err(|e| e.to_string())?;
-    std::fs::write(out, &bytes).map_err(|e| format!("Cannot write {}: {e}", out.display()))?;
+    dunce_platform::fs::write(out, &bytes).map_err(|e| format!("Cannot write {}: {e}", out.display()))?;
     Ok(format!("wrote {} ({}) in {:.1}s", out.display(), human_size(bytes.len()), started.elapsed().as_secs_f32()))
 }
 
@@ -249,8 +249,8 @@ mod tests {
     }
 
     fn tmp(name: &str) -> PathBuf {
-        let dir = std::env::temp_dir().join(format!("dunce-anim-app-{}", std::process::id()));
-        std::fs::create_dir_all(&dir).unwrap();
+        let dir = dunce_platform::temp_dir().join(format!("dunce-anim-app-{}", dunce_platform::process_id()));
+        dunce_platform::fs::create_dir_all(&dir).unwrap();
         dir.join(name)
     }
 
@@ -262,7 +262,7 @@ mod tests {
         let out = tmp("hero.gif");
         let msg = run_cli(&src, Some("gif"), Some(&out), Some(10), None, Some("Hero"), false).unwrap();
         assert!(msg.contains("hero.gif"), "{msg}");
-        let bytes = std::fs::read(&out).unwrap();
+        let bytes = dunce_platform::fs::read(&out).unwrap();
         let mut dec = gif::DecodeOptions::new().read_info(std::io::Cursor::new(bytes)).unwrap();
         assert_eq!((dec.width(), dec.height()), (64, 48));
         let mut n = 0;
@@ -279,10 +279,10 @@ mod tests {
         crate::io::save_path(&d, &src).unwrap();
         let zip = tmp("frames.zip");
         run_cli(&src, Some("png"), Some(&zip), Some(10), Some(2.0), None, false).unwrap();
-        assert_eq!(&std::fs::read(&zip).unwrap()[..2], b"PK");
+        assert_eq!(&dunce_platform::fs::read(&zip).unwrap()[..2], b"PK");
         let dir = tmp("frames");
         run_cli(&src, Some("png"), Some(&dir), Some(10), None, None, false).unwrap();
-        assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 5);
+        assert_eq!(dunce_platform::fs::read_dir(&dir).unwrap().count(), 5);
         assert!(run_cli(&src, Some("mov"), Some(&zip), None, None, None, false).unwrap_err().contains("unknown animation format"));
         assert!(run_cli(&src, Some("gif"), Some(&zip), None, None, Some("Nope"), false).unwrap_err().contains("no layer named"));
         assert!(run_cli(&src, Some("gif"), None, None, None, None, false).unwrap_err().contains("--out"));
@@ -302,17 +302,17 @@ mod tests {
         let mut app = App::new(d);
         app.canvas.motion.export.opts = AnimExport { format: AnimFormat::Webm, fps: 10, webm_speed: 10, ..Default::default() };
         let out = tmp("job.webm");
-        let _ = std::fs::remove_file(&out);
+        let _ = dunce_platform::fs::remove_file(&out);
         app.export_animation_to(frame, out.clone());
         assert!(app.canvas.motion.export.running());
         let ctx = egui::Context::default();
-        let start = std::time::Instant::now();
+        let start = dunce_platform::time::Instant::now();
         while app.canvas.motion.export.running() {
             assert!(start.elapsed().as_secs() < 120, "export hangs");
             std::thread::sleep(std::time::Duration::from_millis(20));
             app.poll_anim_export(&ctx);
         }
-        let bytes = std::fs::read(&out).unwrap();
+        let bytes = dunce_platform::fs::read(&out).unwrap();
         assert_eq!(&bytes[..4], &[0x1A, 0x45, 0xDF, 0xA3], "EBML header");
         assert!(app.toast.as_ref().is_some_and(|t| !t.error && t.text.starts_with("Exported")), "{:?}", app.toast.as_ref().map(|t| &t.text));
         assert!(!out.with_extension("webm.part").exists());
@@ -325,11 +325,11 @@ mod tests {
         let mut app = App::new(d);
         app.canvas.motion.export.opts = AnimExport { format: AnimFormat::PngZip, fps: 60, ..Default::default() };
         let out = tmp("cancel.zip");
-        let _ = std::fs::remove_file(&out);
+        let _ = dunce_platform::fs::remove_file(&out);
         app.export_animation_to(frame, out.clone());
         app.canvas.motion.export.cancel();
         let ctx = egui::Context::default();
-        let start = std::time::Instant::now();
+        let start = dunce_platform::time::Instant::now();
         while app.canvas.motion.export.running() {
             assert!(start.elapsed().as_secs() < 60, "cancel did not stop the export");
             std::thread::sleep(std::time::Duration::from_millis(20));

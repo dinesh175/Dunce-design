@@ -18,10 +18,10 @@ use crate::libraries::LibEntry;
 use crate::theme;
 use crate::widgets;
 use dunce_doc::{Document, NodeId, NodeKind};
+use dunce_platform::time::Instant;
 use egui::{Align2, Color32, Context, Id, LayerId, Order, Pos2, Rect, Sense, Stroke, StrokeKind, TextEdit, TextureHandle, TextureId, TextureOptions, Ui, Vec2};
 use std::collections::{HashMap, HashSet};
 use std::hash::Hasher;
-use std::time::Instant;
 
 #[derive(Default)]
 pub struct AssetsState {

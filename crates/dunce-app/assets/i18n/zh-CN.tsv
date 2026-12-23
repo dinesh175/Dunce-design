@@ -529,3 +529,7 @@ Rename to	重命名为
 Start at	起始编号
 New name	新名称
 None of the selected layers can be renamed	所选图层均无法重命名
+In a browser the editor runs in one tab	在浏览器中，编辑器只能在一个标签页中运行
+Cannot paste image: invalid dimensions	无法粘贴图片：尺寸无效
+No supported clipboard content	剪贴板中没有支持的内容
+Open a project design file before pasting multiple documents	粘贴多个文档前，请先打开一个项目设计文件

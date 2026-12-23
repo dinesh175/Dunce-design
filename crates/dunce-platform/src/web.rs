@@ -351,6 +351,7 @@ pub mod fs {
         create: bool,
         create_new: bool,
         truncate: bool,
+        append: bool,
     }
     impl OpenOptions {
         pub fn new() -> Self {
@@ -374,6 +375,10 @@ pub mod fs {
             self.truncate = on;
             self
         }
+        pub fn append(&mut self, on: bool) -> &mut Self {
+            self.append = on;
+            self
+        }
         pub fn open(&self, p: impl AsRef<Path>) -> Result<File> {
             let p = p.as_ref();
             let there = exists(p);
@@ -383,7 +388,11 @@ pub mod fs {
             if (self.create || self.create_new) && !there || self.truncate {
                 return File::create(p);
             }
-            File::open(p)
+            let mut f = File::open(p)?;
+            if self.append {
+                f.data.set_position(f.data.get_ref().len() as u64);
+            }
+            Ok(f)
         }
     }
 }

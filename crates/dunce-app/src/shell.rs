@@ -55,7 +55,7 @@ pub struct Shell {
 /// put one level too high, which the home screen would otherwise ignore without a word (#35).
 pub(crate) fn stray_projects_dir(library: &std::path::Path) -> Option<PathBuf> {
     let stray = library.parent()?.join("projects");
-    (stray.is_dir() && stray != library.join("projects")).then_some(stray)
+    (dunce_platform::fs::is_dir(&stray) && stray != library.join("projects")).then_some(stray)
 }
 
 impl Shell {
@@ -326,7 +326,7 @@ impl Shell {
                     let want = ((shot.size.0 as f32 * shot.scale).round() as u32, (shot.size.1 as f32 * shot.scale).round() as u32);
                     let buf = if (w, h) != want { image::imageops::resize(&buf, want.0, want.1, image::imageops::FilterType::Lanczos3) } else { buf };
                     if let Some(dir) = shot.path.parent() {
-                        let _ = std::fs::create_dir_all(dir);
+                        let _ = dunce_platform::fs::create_dir_all(dir);
                     }
                     match buf.save(&shot.path) {
                         Ok(()) => SHOT_OK.store(true, Ordering::SeqCst),
@@ -431,11 +431,7 @@ impl Shell {
                     }
                 }
                 Event::Paste(s) if !editing_text => {
-                    if cfg!(feature = "design-app") {
-                        crate::clipboard::external::paste(&mut self.app, Some(&s));
-                    } else {
-                        self.app.paste(Some(&s));
-                    }
+                    crate::clipboard::external::paste(&mut self.app, Some(&s));
                 }
                 // Some platforms only deliver the key when no clipboard event was generated.
                 Event::Key { key: Key::C, pressed: true, repeat: false, modifiers, .. }
@@ -449,12 +445,7 @@ impl Shell {
                     if !editing_text && modifiers.command && !modifiers.shift && !modifiers.alt && !paste_event =>
                 {
                     if !crate::motion::timeline::paste_keys(&mut self.app, ctx) {
-                        if cfg!(feature = "design-app") {
-                            crate::clipboard::external::paste(&mut self.app, None);
-                        } else {
-                            let text = arboard::Clipboard::new().and_then(|mut clipboard| clipboard.get_text()).ok();
-                            self.app.paste(text.as_deref());
-                        }
+                        crate::clipboard::external::paste(&mut self.app, None);
                     }
                 }
                 Event::Key { key, physical_key, pressed: true, modifiers, .. } => {
@@ -781,6 +772,7 @@ impl eframe::App for Shell {
         self.handle_opens(ctx);
         crate::collab::pump(&mut self.app, ctx);
         crate::aiimg::pump(&mut self.app);
+        self.app.poll_picks();
     }
 
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
@@ -821,6 +813,10 @@ impl Shell {
 
     /// Places images dropped on the canvas and opens other files as documents.
     fn handle_drops(&mut self, ctx: &Context) {
+        if dunce_platform::WEB {
+            // the page hands dropped files over itself (see `web::poll`)
+            return;
+        }
         fn file_name(file: &egui::DroppedFile) -> &std::path::Path {
             file.path.as_deref().unwrap_or_else(|| std::path::Path::new(&file.name))
         }
@@ -847,7 +843,7 @@ impl Shell {
         for (nth, (file, extension)) in files.iter().filter(|(_, ext)| is_image(ext)).enumerate() {
             let bytes = match (&file.path, &file.bytes) {
                 (_, Some(bytes)) => bytes.to_vec(),
-                (Some(path), None) => match std::fs::read(path) {
+                (Some(path), None) => match dunce_platform::fs::read(path) {
                     Ok(bytes) => bytes,
                     Err(error) => {
                         self.app.show_toast(format!("Cannot read {}: {error}", path.display()), true);

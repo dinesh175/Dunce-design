@@ -12,8 +12,8 @@ fn write_doc(path: &Path, name: &str) {
 }
 
 fn scratch(tag: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("dunce-extwatch-{tag}-{}", std::process::id()));
-    let _ = std::fs::create_dir_all(&dir);
+    let dir = dunce_platform::temp_dir().join(format!("dunce-extwatch-{tag}-{}", dunce_platform::process_id()));
+    let _ = dunce_platform::fs::create_dir_all(&dir);
     dir.join("doc.dunce")
 }
 

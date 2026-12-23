@@ -6,14 +6,14 @@ use dunce_doc::{Node, Rect};
 struct Tmp(std::path::PathBuf);
 impl Tmp {
     fn new(tag: &str) -> Self {
-        let p = std::env::temp_dir().join(format!("dunce_history_{}_{tag}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&p);
+        let p = dunce_platform::temp_dir().join(format!("dunce_history_{}_{tag}", dunce_platform::process_id()));
+        let _ = dunce_platform::fs::remove_dir_all(&p);
         Self(p)
     }
 }
 impl Drop for Tmp {
     fn drop(&mut self) {
-        let _ = std::fs::remove_dir_all(&self.0);
+        let _ = dunce_platform::fs::remove_dir_all(&self.0);
     }
 }
 

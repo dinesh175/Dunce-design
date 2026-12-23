@@ -177,7 +177,7 @@ pub fn paint(app: &mut App, ui: &Ui, rect: ERect) -> bool {
         return false;
     }
     let rev = super::tiles::take_rev(app);
-    let start = std::time::Instant::now();
+    let start = dunce_platform::time::Instant::now();
     let vp = Viewport { offset: app.view.offset, zoom: app.view.zoom, dpr: ppp };
     let page = app.page;
     let key = FrameKey { rev, page, offset: (vp.offset.x, vp.offset.y), zoom: vp.zoom, ppp, size, fonts: dunce_render::font_generation() };

@@ -139,7 +139,7 @@ impl App {
         let root = self.lib.as_ref().map(|l| l.root().to_path_buf());
         if let Some(root) = &root {
             server::remove_stale(root);
-            if root.join(DISCOVERY_FILE).exists() {
+            if dunce_platform::fs::exists(root.join(DISCOVERY_FILE)) {
                 return Err("Agent bridge is already on in another window".into());
             }
         }
@@ -242,7 +242,7 @@ impl App {
                     return Err("Export path must be an absolute .png path".into());
                 }
                 let (png, width, height) = engine::export_image(&AppHost(self), a.node_id, a.scale)?;
-                std::fs::write(&a.path, png).map_err(|e| format!("Cannot write PNG: {e}"))?;
+                dunce_platform::fs::write(&a.path, png).map_err(|e| format!("Cannot write PNG: {e}"))?;
                 Ok(json!({"path":a.path,"width":width,"height":height}))
             }
             "dunce_export_animation" => {
@@ -253,7 +253,7 @@ impl App {
                     return Err(format!("Export path must be an absolute .{ext} path"));
                 }
                 let (bytes, mut info) = dunce_mcp::motion::export(&AppHost(self), &a)?;
-                std::fs::write(&path, &bytes).map_err(|e| format!("Cannot write animation: {e}"))?;
+                dunce_platform::fs::write(&path, &bytes).map_err(|e| format!("Cannot write animation: {e}"))?;
                 info["path"] = json!(path);
                 info["bytes"] = json!(bytes.len());
                 Ok(info)

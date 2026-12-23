@@ -9,6 +9,7 @@ license.workspace = true
 design-app = []
 
 [dependencies]
+dunce-platform.workspace = true
 dunce-doc.workspace = true
 dunce-fig.workspace = true
 dunce-svg.workspace = true

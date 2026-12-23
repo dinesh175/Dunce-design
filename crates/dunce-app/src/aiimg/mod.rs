@@ -157,7 +157,7 @@ pub fn set_test_key(key: &str) {
 fn spawn<T: Send + 'static>(ctx: &egui::Context, work: impl FnOnce() -> T + Send + 'static) -> Receiver<T> {
     let (tx, rx) = mpsc::channel();
     let ctx = ctx.clone();
-    std::thread::spawn(move || {
+    dunce_platform::thread::spawn(move || {
         let _ = tx.send(work());
         ctx.request_repaint();
     });

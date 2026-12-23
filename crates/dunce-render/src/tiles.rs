@@ -10,10 +10,10 @@
 use crate::index::{self, Differ, B};
 use crate::{render_with_transform, SceneIndex, Viewport};
 use dunce_doc::{Document, NodeId, Rect};
+use dunce_platform::time::{Duration, Instant};
 use rayon::prelude::*;
 use std::collections::HashMap;
 use std::sync::Arc;
-use std::time::{Duration, Instant};
 use tiny_skia as sk;
 
 /// Edge length of a tile in device pixels.
@@ -29,6 +29,10 @@ const EDGE_PAD: i32 = 2;
 fn pool() -> &'static rayon::ThreadPool {
     static POOL: std::sync::OnceLock<rayon::ThreadPool> = std::sync::OnceLock::new();
     POOL.get_or_init(|| {
+        if dunce_platform::WEB {
+            // a page has one thread; it renders the tiles itself
+            return rayon::ThreadPoolBuilder::new().num_threads(1).use_current_thread().build().expect("tile thread pool");
+        }
         let cores = std::thread::available_parallelism().map(|n| n.get()).unwrap_or(4);
         let n = std::env::var("DUNCE_TILE_THREADS").ok().and_then(|v| v.parse().ok()).unwrap_or((cores / 2).clamp(2, 8));
         rayon::ThreadPoolBuilder::new().num_threads(n).thread_name(|i| format!("dunce-tile-{i}")).build().expect("tile thread pool")

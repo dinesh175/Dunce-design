@@ -488,7 +488,7 @@ fn over_real_network() {
     host.start_sharing(&ctx, Some("pw".into()), false, Role::Editor);
     let mut guest = App::new(Document::new("x"));
     let mut now = 1.0;
-    let end = std::time::Instant::now() + std::time::Duration::from_secs(30);
+    let end = dunce_platform::time::Instant::now() + std::time::Duration::from_secs(30);
     let step = |host: &mut App, guest: &mut App, now: &mut f64| {
         *now += 0.1;
         frame(host, *now);
@@ -500,25 +500,25 @@ fn over_real_network() {
         if let Some(u) = host.collab.host.as_ref().and_then(|h| h.url.clone()) {
             break u;
         }
-        assert!(std::time::Instant::now() < end, "host never became ready");
+        assert!(dunce_platform::time::Instant::now() < end, "host never became ready");
     };
     // wrong password first
     assert!(guest.join_session(&ctx, &link, "Bea", "").is_err(), "a password is required");
     guest.join_session(&ctx, &link, "Bea", "pw").unwrap();
     while !guest.collab.is_guest() {
         step(&mut host, &mut guest, &mut now);
-        assert!(std::time::Instant::now() < end, "guest never joined");
+        assert!(dunce_platform::time::Instant::now() < end, "guest never joined");
     }
     assert_eq!(guest.doc.nodes.len(), host.doc.nodes.len());
     host.edit_nodes(&[a], |n| n.name = "Over the wire".into());
     while Rig::name(&guest, a) != "Over the wire" {
         step(&mut host, &mut guest, &mut now);
-        assert!(std::time::Instant::now() < end, "host edit never arrived");
+        assert!(dunce_platform::time::Instant::now() < end, "host edit never arrived");
     }
     guest.edit_nodes(&[a], |n| n.name = "And back".into());
     while Rig::name(&host, a) != "And back" {
         step(&mut host, &mut guest, &mut now);
-        assert!(std::time::Instant::now() < end, "guest edit never arrived");
+        assert!(dunce_platform::time::Instant::now() < end, "guest edit never arrived");
     }
     for _ in 0..40 {
         step(&mut host, &mut guest, &mut now);
@@ -527,7 +527,7 @@ fn over_real_network() {
     host.stop_sharing();
     while guest.collab.guest.as_ref().is_some_and(|g| g.ended.is_none()) {
         step(&mut host, &mut guest, &mut now);
-        assert!(std::time::Instant::now() < end, "guest never noticed the end");
+        assert!(dunce_platform::time::Instant::now() < end, "guest never noticed the end");
     }
 }
 
@@ -537,8 +537,8 @@ fn over_real_network() {
 pub(crate) fn cache_in(tag: &str) -> assets::ImageCache {
     static N: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
     let n = N.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-    let dir = std::env::temp_dir().join(format!("dunce-collab-test-{}-{tag}-{n}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
+    let dir = dunce_platform::temp_dir().join(format!("dunce-collab-test-{}-{tag}-{n}", dunce_platform::process_id()));
+    let _ = dunce_platform::fs::remove_dir_all(&dir);
     assets::ImageCache::with_dir(dir, 64 << 20)
 }
 
@@ -1046,7 +1046,7 @@ fn over_real_network_a_severed_guest_comes_back_with_its_edits() {
     let mut guest = App::new(Document::new("x"));
     guest.collab.images = cache_in("real");
     let mut now = 1.0;
-    let end = std::time::Instant::now() + std::time::Duration::from_secs(60);
+    let end = dunce_platform::time::Instant::now() + std::time::Duration::from_secs(60);
     let step = |host: &mut App, guest: &mut App, now: &mut f64| {
         *now += 0.1;
         frame(host, *now);
@@ -1058,7 +1058,7 @@ fn over_real_network_a_severed_guest_comes_back_with_its_edits() {
         if let Some(u) = host.collab.host.as_ref().and_then(|h| h.url.clone()) {
             break u;
         }
-        assert!(std::time::Instant::now() < end, "host never became ready");
+        assert!(dunce_platform::time::Instant::now() < end, "host never became ready");
     };
     guest.join_session(&ctx, &link, "Bea", "").unwrap();
     while !guest.collab.is_guest() {
@@ -1066,7 +1066,7 @@ fn over_real_network_a_severed_guest_comes_back_with_its_edits() {
         if let Some(rq) = host.collab.requests.first().cloned() {
             host.respond_request(rq.id, true);
         }
-        assert!(std::time::Instant::now() < end, "guest never joined");
+        assert!(dunce_platform::time::Instant::now() < end, "guest never joined");
     }
     assert_eq!(guest.collab.guest.as_ref().unwrap().sess.peer(), 1);
 
@@ -1080,7 +1080,7 @@ fn over_real_network_a_severed_guest_comes_back_with_its_edits() {
         step(&mut host, &mut guest, &mut now);
         reconnecting |= guest.collab.guest.as_ref().is_some_and(|g| g.reconnect.is_some());
         assert!(host.collab.requests.is_empty(), "a returning guest is not asked about again");
-        assert!(std::time::Instant::now() < end, "never converged after the outage");
+        assert!(dunce_platform::time::Instant::now() < end, "never converged after the outage");
     }
     assert!(reconnecting, "the guest went through the reconnecting state");
     let g = guest.collab.guest.as_ref().unwrap();
@@ -1092,7 +1092,7 @@ fn over_real_network_a_severed_guest_comes_back_with_its_edits() {
     guest.edit_nodes(&[a], |n| n.name = "Afterwards".into());
     while Rig::name(&host, a) != "Afterwards" {
         step(&mut host, &mut guest, &mut now);
-        assert!(std::time::Instant::now() < end, "edit after reconnect never arrived");
+        assert!(dunce_platform::time::Instant::now() < end, "edit after reconnect never arrived");
     }
     host.stop_sharing();
 }

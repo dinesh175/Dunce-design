@@ -2,8 +2,8 @@
 
 use dunce_doc::{Document, DocumentKind, NodeId};
 use dunce_library::Library;
+use dunce_platform::time::SystemTime;
 use std::collections::HashMap;
-use std::time::SystemTime;
 
 /// Longest edge of a stored thumbnail in pixels.
 pub const THUMB_PX: f32 = 480.0;
@@ -91,7 +91,7 @@ pub fn refresh(lib: &Library, file: &str, doc: &Document) -> bool {
 
 /// Renders and stores the thumbnail on a background thread (saving must not stutter).
 pub fn refresh_in_background(lib: Library, file: String, doc: Document) {
-    std::thread::spawn(move || {
+    dunce_platform::thread::spawn(move || {
         refresh(&lib, &file, &doc);
     });
 }
@@ -132,7 +132,7 @@ impl Textures {
     /// `budget` decodes happen per call so a big grid does not stall a frame.
     pub fn get(&mut self, ctx: &egui::Context, lib: &Library, entry: &dunce_library::FileEntry, budget: &mut u32) -> Option<(egui::TextureId, egui::Vec2)> {
         let path = lib.thumbnail_path(entry)?;
-        let mtime = std::fs::metadata(&path).and_then(|m| m.modified()).ok();
+        let mtime = dunce_platform::fs::metadata(&path).and_then(|m| m.modified()).ok();
         if let Some((seen, tex)) = self.map.get(&entry.id) {
             if *seen == mtime {
                 return tex.as_ref().map(|t| (t.id(), t.size_vec2()));
@@ -143,7 +143,7 @@ impl Textures {
             return self.map.get(&entry.id).and_then(|(_, t)| t.as_ref().map(|t| (t.id(), t.size_vec2())));
         }
         *budget -= 1;
-        let tex = std::fs::read(&path).ok().and_then(|bytes| image::load_from_memory(&bytes).ok()).map(|img| {
+        let tex = dunce_platform::fs::read(&path).ok().and_then(|bytes| image::load_from_memory(&bytes).ok()).map(|img| {
             let rgba = img.to_rgba8();
             let size = [rgba.width() as usize, rgba.height() as usize];
             ctx.load_texture(format!("thumb-{}", entry.id), egui::ColorImage::from_rgba_unmultiplied(size, rgba.as_raw()), egui::TextureOptions::LINEAR)

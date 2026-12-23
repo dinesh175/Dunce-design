@@ -1086,8 +1086,12 @@ pub fn prepare_image(bytes: Vec<u8>) -> Result<(Vec<u8>, u32, u32), String> {
 
 pub(crate) fn place_image(app: &mut App, page: DV) {
     let exts: Vec<&str> = IMAGE_EXTENSIONS.iter().chain(crate::video::VIDEO_EXTENSIONS.iter()).copied().collect();
-    let Some(path) = rfd::FileDialog::new().add_filter("Images and video", &exts).pick_file() else { return };
-    let Ok(bytes) = std::fs::read(&path) else {
+    app.pick_to_place(dunce_platform::dialog::FileDialog::new().add_filter("Images and video", &exts), page);
+}
+
+/// Places an image, video or SVG file at `page`.
+pub(crate) fn place_image_file(app: &mut App, page: DV, path: &std::path::Path) {
+    let Ok(bytes) = dunce_platform::fs::read(path) else {
         app.show_toast("Cannot read file", true);
         return;
     };
