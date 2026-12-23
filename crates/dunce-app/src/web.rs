@@ -15,6 +15,10 @@ extern "C" {
     fn host_failed(why: &str);
 }
 
+thread_local! {
+    static STOPPED: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
 pub fn start() {
     dunce_platform::web::spawn_local(async {
         if let Err(why) = run().await {
@@ -35,6 +39,10 @@ async fn run() -> Result<(), String> {
     let previous = std::panic::take_hook();
     std::panic::set_hook(Box::new(move |info| {
         previous(info);
+        // later panics are only the aftermath, such as locks the first one left held
+        if STOPPED.replace(true) {
+            return;
+        }
         host_failed(&crate::crash::payload_message(info.payload()));
     }));
     runner

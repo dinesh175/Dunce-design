@@ -25,7 +25,7 @@ mod resources;
 pub use canvas::Canvas;
 pub use compile::{CompileOptions, SceneCompiler};
 pub use context::{GpuContext, GpuError};
-pub use exec::{ExecStats, Output, Renderer};
+pub use exec::{setup_failed, ExecStats, Output, Renderer};
 pub use frame::{Frame, FrameStats};
 pub use headless::HeadlessGpu;
 pub use present::{PresentView, Presenter};

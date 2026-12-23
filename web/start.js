@@ -3,6 +3,8 @@ import init from "./dunce.js";
 
 // The single-file version (scripts/single-page.py) carries the editor inside the page.
 const packed = document.getElementById("packed");
+// WebGL 2 draws everything the editor needs and is the mode it is tested in, so WebGPU stays off.
+Object.defineProperty(navigator, "gpu", { value: undefined, configurable: true });
 const bar = document.querySelector("#bar i");
 
 async function download(url) {

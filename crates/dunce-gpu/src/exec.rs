@@ -10,6 +10,7 @@ use crate::pipelines::*;
 use crate::resources::*;
 use std::collections::HashMap;
 use std::ops::Range;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 
 /// Layers up to this many pixels run before their parent's pass starts.
@@ -94,6 +95,35 @@ fn color_of(c: [f32; 4]) -> wgpu::Color {
     wgpu::Color { r: c[0] as f64, g: c[1] as f64, b: c[2] as f64, a: c[3] as f64 }
 }
 
+static SETUP_FAILED: AtomicBool = AtomicBool::new(false);
+
+/// True when the browser reported, after the renderer was made, that this GPU cannot run it.
+pub fn setup_failed() -> bool {
+    SETUP_FAILED.load(Ordering::Relaxed)
+}
+
+/// Reports what went wrong while the renderer was made.
+#[cfg(not(target_arch = "wasm32"))]
+fn check_setup(scope: wgpu::ErrorScopeGuard) -> Result<(), crate::GpuError> {
+    match pollster::block_on(scope.pop()) {
+        Some(e) => Err(crate::GpuError::Unsupported(e.to_string())),
+        None => Ok(()),
+    }
+}
+
+/// A page cannot wait for WebGPU's answer (blocking its only thread panics), so a failure shows up
+/// later in [`setup_failed`].
+#[cfg(target_arch = "wasm32")]
+fn check_setup(scope: wgpu::ErrorScopeGuard) -> Result<(), crate::GpuError> {
+    let answer = scope.pop();
+    dunce_platform::web::spawn_local(async move {
+        if answer.await.is_some() {
+            SETUP_FAILED.store(true, Ordering::Relaxed);
+        }
+    });
+    Ok(())
+}
+
 impl Renderer {
     /// Creates the renderer on an existing device (eframe's, or a headless one).
     pub fn new(device: &wgpu::Device, queue: &wgpu::Queue) -> Result<Self, crate::GpuError> {
@@ -157,9 +187,7 @@ impl Renderer {
             &(noclip_buf, 0, std::mem::size_of::<ClipParams>() as u64),
             &[wgpu::BindGroupEntry { binding: 1, resource: wgpu::BindingResource::TextureView(&dummy) }],
         );
-        if let Some(e) = pollster::block_on(scope.pop()) {
-            return Err(crate::GpuError::Unsupported(e.to_string()));
-        }
+        check_setup(scope)?;
         Ok(Self {
             dev: device.clone(),
             queue: queue.clone(),

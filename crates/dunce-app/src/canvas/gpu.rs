@@ -84,7 +84,7 @@ impl Default for GpuView {
 impl GpuView {
     /// Whether the canvas is drawn by the GPU right now.
     pub fn active(&self) -> bool {
-        self.pref && self.available
+        self.pref && self.available && !dunce_gpu::setup_failed()
     }
 
     /// Forgets cached geometry (the document was replaced).
