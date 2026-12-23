@@ -292,6 +292,9 @@ impl App {
                     self.cancel_update();
                     self.updater.job = None;
                     self.updater.install = Install::Idle;
+                } else if matches!(self.updater.install, Install::Failed(_)) {
+                    // checked again: start over with what the release holds now
+                    self.updater.install = Install::Idle;
                 }
                 self.updater.available = Some(release);
                 self.updater.dialog |= manual;
@@ -432,7 +435,7 @@ struct ListedAsset {
 }
 
 /// The highest release in a GitHub release list that is newer than `current`. Drafts and tags that are not
-/// `v<semver>` are ignored; pre-releases count only while `current` is one.
+/// `v<semver>` are ignored, and so are releases whose files are not there yet; pre-releases count only while `current` is one.
 fn newest(json: &[u8], current: &str) -> Result<Option<Release>, String> {
     let listing: Vec<Listed> = serde_json::from_slice(json).map_err(|e| format!("unexpected release list ({e})"))?;
     let current = Version::parse(current).map_err(|e| format!("this build's version {current} is not semver ({e})"))?;
@@ -442,6 +445,7 @@ fn newest(json: &[u8], current: &str) -> Result<Option<Release>, String> {
         .filter_map(|r| Some((Version::parse(r.tag_name.strip_prefix('v')?).ok()?, r)))
         .filter(|(v, r)| !current.pre.is_empty() || (v.pre.is_empty() && !r.prerelease))
         .filter(|(v, _)| *v > current)
+        .filter(|(v, r)| assets::complete(r.assets.iter().map(|a| a.name.as_str()), assets::Os::current(), v))
         .max_by(|a, b| a.0.cmp(&b.0));
     Ok(best.map(|(version, r)| Release {
         page: format!("{}/releases/tag/{}", RELEASE_PAGES, r.tag_name),
@@ -501,8 +505,19 @@ mod tests {
 
     const FIXTURE: &[u8] = include_bytes!("fixtures/releases.json");
 
+    /// A listed release with a file for every system.
+    fn release(tag: &str, draft: bool, pre: bool) -> serde_json::Value {
+        let mut names = vec!["SHA256SUMS".to_string()];
+        if let Ok(v) = Version::parse(tag.trim_start_matches('v')) {
+            use assets::Kind::*;
+            names.extend([WindowsPortable, MacApp, LinuxTarball].map(|k| assets::asset_name(k, &v)));
+        }
+        let files: Vec<_> = names.iter().map(|n| serde_json::json!({"name": n, "browser_download_url": "https://github.com/x"})).collect();
+        serde_json::json!({"tag_name": tag, "draft": draft, "prerelease": pre, "assets": files})
+    }
+
     fn listing(tags: &[(&str, bool, bool)]) -> Vec<u8> {
-        let v: Vec<_> = tags.iter().map(|(t, draft, pre)| serde_json::json!({"tag_name": t, "draft": draft, "prerelease": pre})).collect();
+        let v: Vec<_> = tags.iter().map(|(t, draft, pre)| release(t, *draft, *pre)).collect();
         serde_json::to_vec(&v).unwrap()
     }
 
@@ -531,6 +546,20 @@ mod tests {
         assert_eq!(found(&tags, "0.0.5").as_deref(), Some("0.1.0"), "a stable build only sees stable releases");
         let tags = listing(&[("nightly", false, false), ("v1", false, false), ("0.3.0", false, false), ("v0.2.0", false, true)]);
         assert_eq!(found(&tags, "0.1.0"), None, "malformed tags and flagged pre-releases are ignored");
+    }
+
+    #[test]
+    fn a_release_is_offered_once_its_files_are_there() {
+        let mut new = release("v0.3.0", false, false);
+        let files = new["assets"].take();
+        new["assets"] = serde_json::json!([]);
+        let list = |new: &serde_json::Value| serde_json::to_vec(&[new.clone(), release("v0.2.0", false, false)]).unwrap();
+        assert_eq!(found(&list(&new), "0.2.0"), None, "still being built");
+        assert_eq!(found(&list(&new), "0.1.0").as_deref(), Some("0.2.0"), "the last finished one meanwhile");
+        new["assets"] = serde_json::json!([files[0]]);
+        assert_eq!(found(&list(&new), "0.2.0"), None, "only the checksums so far");
+        new["assets"] = files;
+        assert_eq!(found(&list(&new), "0.2.0").as_deref(), Some("0.3.0"));
     }
 
     #[test]

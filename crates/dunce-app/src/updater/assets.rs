@@ -47,6 +47,18 @@ pub enum Kind {
     LinuxTarball,
 }
 
+/// Whether everything an update on `os` downloads is attached. A release is public some time before
+/// its files: they are built after the tag is made.
+pub fn complete<'a>(names: impl Iterator<Item = &'a str> + Clone, os: Os, version: &Version) -> bool {
+    let has = |name: &str| names.clone().any(|n| n == name);
+    let kinds: &[Kind] = match os {
+        Os::Windows => &[Kind::WindowsInstaller, Kind::WindowsPortable],
+        Os::Mac => &[Kind::MacApp],
+        Os::Linux => &[Kind::LinuxTarball],
+    };
+    has("SHA256SUMS") && kinds.iter().any(|k| has(&asset_name(*k, version)))
+}
+
 /// The file name `release.yml` publishes for `kind` at `version` (no leading `v`).
 pub fn asset_name(kind: Kind, version: &Version) -> String {
     match kind {
