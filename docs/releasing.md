@@ -26,7 +26,7 @@ Releases are tag-driven. Pushing a tag `vX.Y.Z` runs `.github/workflows/release.
 
 The Windows and Linux archives hold `desigma`, `desigma-diff`, `LICENSE-MIT`, `LICENSE-APACHE` and `README.md`. They are packaged by `scripts/package.sh <target> <version>`, which you can run locally after a release build.
 
-The macOS job runs `scripts/package-macos.sh <version>`. It `lipo`s a universal `desigma` and `desigma-diff`, assembles `desigma.app` (bundle id `ai.deepfounder.desigma`, `Info.plist` from `packaging/macos/Info.plist.in`, `desigma.icns` built with `iconutil` from `assets/icon/desigma.iconset`), ad-hoc signs it, and writes the `.dmg` (app, `Applications` link, `Read me first.txt`) and the universal `.tar.gz` (app, licenses, README). It needs a Mac, so test changes to it with a dry run (below).
+The macOS job runs `scripts/package-macos.sh <version>`. It `lipo`s a universal `desigma` and `desigma-diff`, assembles `Inkframe.app` (bundle id `io.github.dinesh175.inkframe`, `Info.plist` from `packaging/macos/Info.plist.in`, `desigma.icns` built with `iconutil` from `assets/icon/desigma.iconset`), ad-hoc signs it, and writes the `.dmg` (app, `Applications` link, `Read me first.txt`) and the universal `.tar.gz` (app, licenses, README). It needs a Mac, so test changes to it with a dry run (below).
 
 The release carries a combined `SHA256SUMS` covering every file (verify with `sha256sum -c SHA256SUMS`).
 

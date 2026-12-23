@@ -101,7 +101,7 @@ jobs:
             dist/*.sha256
           if-no-files-found: error
 
-  # One job builds both Apple architectures and packages a universal desigma.app
+  # One job builds both Apple architectures and packages a universal Inkframe.app
   # (.dmg for people, .tar.gz for scripts). macos-13 runners are retired, so the
   # Intel half is cross-compiled on the arm64 runner.
   macos:
@@ -139,7 +139,7 @@ jobs:
         if: github.ref_type == 'tag'
         run: test "$(target/aarch64-apple-darwin/release/desigma --version)" = "desigma ${DESIGMA_VERSION}"
 
-      - name: Package desigma.app (.dmg and .tar.gz)
+      - name: Package Inkframe.app (.dmg and .tar.gz)
         run: scripts/package-macos.sh "${{ steps.version.outputs.version }}"
 
       - uses: actions/upload-artifact@v4
@@ -181,7 +181,7 @@ jobs:
 
             Download the file for your platform below. These builds are **not code-signed yet**, so the first launch shows a warning:
 
-            - **macOS (Apple Silicon and Intel):** download `desigma-<version>-macos.dmg`, open it and drag **desigma** to **Applications**. The first time, open it from Applications, then go to **System Settings → Privacy & Security** and click **Open Anyway**. Or run `xattr -dr com.apple.quarantine /Applications/desigma.app`.
+            - **macOS (Apple Silicon and Intel):** download `Inkframe-<version>-macos.dmg`, open it and drag **Inkframe** to **Applications**. The first time, open it from Applications, then go to **System Settings → Privacy & Security** and click **Open Anyway**. Or run `xattr -dr com.apple.quarantine /Applications/Inkframe.app`.
             - **Windows (recommended):** run `desigma-<version>-x86_64-windows-setup.exe`. It installs for your user without an admin prompt, adds a Start Menu entry and can associate `.desigma` files. In the SmartScreen dialog, click **More info → Run anyway**.
             - **Windows (portable):** unzip `desigma-<version>-x86_64-pc-windows-msvc.zip` and run `desigma.exe`; same SmartScreen steps.
             - **Linux:** unpack `desigma-<version>-x86_64-unknown-linux-gnu.tar.gz`, then run `./install.sh` (no sudo) or just `./desigma`.

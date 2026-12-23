@@ -1,0 +1,72 @@
+name: macOS app
+
+# Builds only the Mac app, by hand from the Actions tab. It installs the app from the finished
+# disk image and opens it before uploading, so a build that cannot start is never handed out.
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version shown by macOS
+        default: "0.1.0"
+
+env:
+  RUST_VERSION: "1.93.1"
+  CARGO_TERM_COLOR: always
+
+permissions:
+  contents: read
+
+jobs:
+  macos:
+    name: Build and open the Mac app
+    runs-on: macos-15
+    timeout-minutes: 90
+    env:
+      APP_VERSION: ${{ inputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: ${{ env.RUST_VERSION }}
+          targets: aarch64-apple-darwin,x86_64-apple-darwin
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: release-macos-universal
+
+      - name: Build both architectures
+        run: |
+          for t in aarch64-apple-darwin x86_64-apple-darwin; do
+            cargo build --release --locked --target "$t" -p desigma-app -p desigma-diff -p desigma-mcp
+          done
+
+      - name: Package Inkframe.app
+        run: scripts/package-macos.sh "$APP_VERSION"
+
+      - name: Install from the disk image and open it
+        run: |
+          mkdir -p check
+          hdiutil attach "dist/Inkframe-$APP_VERSION-macos.dmg" -mountpoint /tmp/inkframe -nobrowse
+          cp -R /tmp/inkframe/Inkframe.app /Applications/
+          hdiutil detach /tmp/inkframe
+          bin=/Applications/Inkframe.app/Contents/MacOS/desigma
+          "$bin" --version
+          "$bin" --home --screenshot check/home.png
+          open /Applications/Inkframe.app
+          sleep 20
+          screencapture -x check/desktop.png || true
+          pgrep -fl Inkframe.app/Contents/MacOS/desigma
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: check
+          path: check
+          if-no-files-found: ignore
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Inkframe-macos
+          path: dist/*.dmg
+          if-no-files-found: error

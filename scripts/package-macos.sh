@@ -1,18 +1,18 @@
 #!/usr/bin/env bash
-# Package desigma for macOS: one universal (arm64 + x86_64) desigma.app, shipped as a .dmg and a .tar.gz.
+# Package Inkframe for macOS: one universal (arm64 + x86_64) Inkframe.app, shipped as a .dmg and a .tar.gz.
 #
 #   scripts/package-macos.sh <version> [arm64-bin-dir] [x86_64-bin-dir]
 #
 # Run on macOS (needs lipo, codesign, hdiutil; iconutil is used when present). Expects `desigma`,
 # `desigma-diff` and `desigma-mcp` already built in release mode for both targets. The bin dirs default to
 # target/aarch64-apple-darwin/release and target/x86_64-apple-darwin/release. Writes into dist/:
-#   desigma-<version>-macos.dmg              drag-to-Applications disk image (the main download)
-#   desigma-<version>-macos-universal.tar.gz desigma.app + licenses + README, for scripting
+#   Inkframe-<version>-macos.dmg             drag-to-Applications disk image (the main download)
+#   desigma-<version>-macos-universal.tar.gz Inkframe.app + licenses + README, for scripting
 #   <file>.sha256                            checksum lines (CI merges them into SHA256SUMS)
 #
 # The app is ad-hoc signed (`codesign --sign -`). That is not a Developer ID signature, so Gatekeeper
 # still asks the user to confirm once (Open Anyway), but Apple Silicon no longer reports the app as
-# "damaged". Bundle identifier: ai.deepfounder.desigma.
+# "damaged". Bundle identifier: io.github.dinesh175.inkframe.
 set -euo pipefail
 
 version=${1:?usage: package-macos.sh <version> [arm64-bin-dir] [x86_64-bin-dir]}
@@ -32,7 +32,7 @@ short_version=$version
 bundle_version=${version%%[-+]*}
 
 # 1. Universal binaries.
-app=$work/stage/desigma.app
+app=$work/stage/Inkframe.app
 macos_dir=$app/Contents/MacOS
 res_dir=$app/Contents/Resources
 mkdir -p "$macos_dir" "$res_dir"
@@ -77,11 +77,11 @@ codesign --verify --deep --strict --verbose=2 "$app"
 stage=$work/stage
 ln -s /Applications "$stage/Applications"
 cp "$root/packaging/macos/Read me first.txt" "$stage/Read me first.txt"
-dmg=$dist/desigma-$version-macos.dmg
+dmg=$dist/Inkframe-$version-macos.dmg
 rm -f "$dmg"
 # hdiutil occasionally fails with "Resource busy" on CI runners; retry a few times.
 for attempt in 1 2 3; do
-  if hdiutil create -volname desigma -srcfolder "$stage" -ov -format UDZO "$dmg"; then
+  if hdiutil create -volname Inkframe -srcfolder "$stage" -ov -format UDZO "$dmg"; then
     break
   fi
   [ "$attempt" = 3 ] && { echo "package-macos.sh: hdiutil failed" >&2; exit 1; }
@@ -92,7 +92,7 @@ done
 name=desigma-$version-macos-universal
 tar_stage=$work/$name
 mkdir -p "$tar_stage"
-cp -R "$app" "$tar_stage/desigma.app"
+cp -R "$app" "$tar_stage/Inkframe.app"
 cp LICENSE-MIT LICENSE-APACHE README.md "$tar_stage/"
 tarball=$dist/$name.tar.gz
 rm -f "$tarball"
