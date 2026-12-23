@@ -78,6 +78,8 @@ pub struct Options {
     pub help: bool,
     /// Print `dunce <version>` and exit.
     pub version: bool,
+    /// Install the newest release without a window.
+    pub update: bool,
     /// Print the resolved library folder (`--library`, `$DUNCE_LIBRARY` or the default) and exit.
     pub print_library_path: bool,
 }
@@ -93,7 +95,7 @@ impl Options {
 /// Values of `--panel`: `variables` / `variables-floating` open the local variables view,
 /// `libraries` the Libraries modal, `updater` / `updater-banner` check the update feed (`DUNCE_UPDATE_URL`)
 /// and show the update dialog or banner; the others are inspector popups opened on the selection for screenshots.
-pub const PANELS: [&str; 34] = [
+pub const PANELS: [&str; 36] = [
     "a11y",
     "bulk-rename",
     "ai-running",
@@ -128,6 +130,8 @@ pub const PANELS: [&str; 34] = [
     "motion-clip",
     "updater",
     "updater-banner",
+    "team",
+    "team-invite",
 ];
 
 /// Smallest and largest `--size` side, in points.
@@ -255,6 +259,7 @@ pub fn parse(args: impl IntoIterator<Item = String>) -> Result<Options, String> 
             "--seed-library" => o.seed_library = Some(it.next().ok_or("--seed-library needs a directory")?.into()),
             "-h" | "--help" => o.help = true,
             "-V" | "--version" => o.version = true,
+            "--update" => o.update = true,
             "--print-library-path" => o.print_library_path = true,
             s if s.starts_with("--") => return Err(format!("unknown option {s}")),
             s if s.get(..8).is_some_and(|p| p.eq_ignore_ascii_case("dunce://")) => o.join = Some(a),
@@ -295,7 +300,7 @@ fn file_of_url(_: &str) -> Option<PathBuf> {
     None
 }
 
-pub const USAGE: &str = "usage: dunce [FILE|dunce://join/LINK|dunce://open] [--screenshot OUT.png] [--size WxH] [--scale FACTOR] [--select LAYER|none] [--menu main|main/File|shape|palette] [--panel a11y|bulk-rename|interaction|present-variables|variables|variables-floating|libraries|picker|picker-page|fill-d9|picker-gradient|effects-menu|stroke-settings|type-details|effect-noise|effect-texture|effect-glass|version-history|dev-annotate|dev-compare|motion-inspector|motion-easing|motion-library|motion-clip|updater|updater-banner|share|collab|ai-settings|ai-generate|ai-edit|ai-running]\n               [--zoom PERCENT] [--rulers] [--grid] [--gpu] [--bridge] [--home] [--library DIR] [--layout-grid grid|columns|rows] [--edit-text LAYER [--select-text START-END]]\n  FILE  .fig, .pen (Pencil), .json (Figma REST or native), .svg or .dunce; without a file the projects home screen opens
+pub const USAGE: &str = "usage: dunce [FILE|dunce://join/LINK|dunce://open] [--screenshot OUT.png] [--size WxH] [--scale FACTOR] [--select LAYER|none] [--menu main|main/File|shape|palette] [--panel a11y|bulk-rename|interaction|present-variables|variables|variables-floating|libraries|picker|picker-page|fill-d9|picker-gradient|effects-menu|stroke-settings|type-details|effect-noise|effect-texture|effect-glass|version-history|dev-annotate|dev-compare|motion-inspector|motion-easing|motion-library|motion-clip|updater|updater-banner|team|team-invite|share|collab|ai-settings|ai-generate|ai-edit|ai-running]\n               [--zoom PERCENT] [--rulers] [--grid] [--gpu] [--bridge] [--home] [--library DIR] [--layout-grid grid|columns|rows] [--edit-text LAYER [--select-text START-END]]\n  FILE  .fig, .pen (Pencil), .json (Figma REST or native), .svg or .dunce; without a file the projects home screen opens
   dunce://join/LINK  open the Join session dialog with a shared link filled in
   dunce://open       focus the running app; nothing is opened (a `#fragment`/`?query` suffix is ignored)
   --scale    with --screenshot: device pixel ratio (2 writes a PNG twice --size, rendered crisp rather than upscaled)
@@ -311,6 +316,7 @@ pub const USAGE: &str = "usage: dunce [FILE|dunce://join/LINK|dunce://open] [--s
   --find     open the Find and replace panel searching for TEXT (--replace-with TEXT shows the replace row)
   --export-animation FILE  render FILE's Motion animation (first animated page, or the layer named by --select) and exit:
                --out PATH [--format gif|webm|png] [--fps N] [--scale 0.1..4] [--dither]; png writes a folder, or a .zip when PATH ends in .zip
+  --update  install the newest release, start it and exit (close Dunce Design first)
   --version  print the version and exit";
 
 #[cfg(test)]
@@ -459,7 +465,7 @@ mod tests {
     fn parses_version() {
         assert!(p(&["--version"]).unwrap().version && p(&["-V"]).unwrap().version);
         assert!(!p(&[]).unwrap().version);
-        assert!(p(&["--panel", "updater"]).is_ok() && p(&["--panel", "updater-banner"]).is_ok());
+        assert!(p(&["--panel", "updater"]).is_ok() && p(&["--panel", "updater-banner"]).is_ok() && p(&["--panel", "team"]).is_ok());
     }
 
     #[test]

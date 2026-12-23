@@ -13,6 +13,22 @@ with no account and no server to run.
 3. The session lasts while the host keeps the file open. When it ends, guests keep a local
    copy they can save.
 
+## Teams
+
+A session ends when the host closes the file. A team stays: one person's computer is the server, and the people they invited log in and work on the team's files, with no session to join.
+
+- Home screen, **Team**, **Start the team**. That computer is now the server. It works while Dunce Design is open there and the computer is awake; it starts again by itself with the app. **Turn off** stops it and keeps everything.
+- **Invite people** makes a link for one person. They open it (or paste it under **Team**), and choose a name and password. After that they stay logged in on that computer. On another computer they use the same link, name and password.
+- **New team file**, or right-click a file on the home screen and choose **Share with team** (this puts a copy in the team). Everyone sees the list and who is in each file. Several people can be in one file, with the same live editing, cursors and Follow as in a session.
+- The owner can switch a person to view only, and remove a person, which disconnects them at once.
+- No ports, router settings or account are needed. Connections are made as for sessions (see below).
+
+How it is built: `dunce_server::team` is one `dunce_net::Host` whose key is kept, so links keep working. Each connection shows credentials in the encrypted handshake: a name and password the first time, a random token afterwards. A connection without a file is the lobby (`proto::ToMember` / `ToTeam`); one with a file is an ordinary session run by a `Room`, which saves the file every few seconds and keeps backups. Every editor is a guest, the owner's too. The app side is `crates/dunce-app/src/team`.
+
+Kept in the library's `.team` folder: `server/team.json` (people, invites and the file list), `server/server-key`, `server/owner-token`, `server/files/`, `server/removed/`, and `login.json` for a login to someone else's team. Passwords are stored as Argon2 hashes and tokens as SHA-256. Five wrong passwords lock a name for a while. An invite makes one account.
+
+Limits: 60 MB per file when it is added; the browser version cannot take part; if the connection is lost for more than two minutes, an open file becomes a copy to save.
+
 ## Architecture
 
 ```

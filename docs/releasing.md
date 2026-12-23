@@ -55,6 +55,8 @@ DUNCE_UPDATE_URL=releases.json target/debug/dunce --fixture showcase --panel upd
 
 `--panel updater-banner` shows the banner instead of the dialog.
 
+`dunce --update` installs the newest release without a window. The **Update check** workflow uses it on a Mac: it installs a build stamped with an old version and lets it update itself to the published release.
+
 ## Not covered yet
 
 - macOS: the app is ad-hoc signed but not signed with a Developer ID or notarized, so Gatekeeper asks for a one-time Open Anyway. Double-clicking a file in Finder does not pass it to Dunce Design (winit 0.30 does not expose `application:openFiles:`); "Open With" lists Dunce Design through `CFBundleDocumentTypes`.

@@ -12,6 +12,7 @@
 
 mod key;
 mod store;
+pub mod team;
 
 use dunce_collab::wire::{self, encode, HostWire, ToHost};
 use dunce_collab::{HostSession, PeerId, Role};
@@ -251,7 +252,7 @@ impl Server {
             // Approval is never switched on; answer anyway rather than leave a guest hanging.
             HostEvent::JoinRequest { request, .. } => self.host.respond(request, true),
             HostEvent::JoinRefused { name, error, .. } => self.log(&format!("{name} could not join: {error}")),
-            HostEvent::PeerJoined { peer, name } => {
+            HostEvent::PeerJoined { peer, name, .. } => {
                 let peers = &self.peers;
                 let j = wire::admit(&mut self.sess, &Wire(&self.host), &self.doc, peer, self.cfg.role(), |cp| peers.get(&cp).map(|g| g.net));
                 // The newcomer sees the guests already here without waiting for their next update.

@@ -25,7 +25,7 @@ The editor runs in one tab at a time, because two tabs would overwrite each othe
 
 ## What works only in the desktop app
 
-- live sessions with other people
+- live sessions with other people, and teams
 - AI images
 - plugins
 - the bridge for AI agents

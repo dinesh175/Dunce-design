@@ -1316,6 +1316,10 @@ impl App {
             self.save_library_file_with_toast();
             return;
         }
+        if !as_new && self.collab.guest.as_ref().is_some_and(|g| g.team && g.live()) {
+            self.show_toast("Saved in the team", false);
+            return;
+        }
         let target = match (&self.file_path, as_new) {
             (Some(p), false) if p.extension().map(|e| e == io::NATIVE_EXT).unwrap_or(false) => Some(p.clone()),
             _ => io::pick_save(&self.doc.name),

@@ -267,7 +267,7 @@ impl App {
     }
 
     /// Keep the current tab open if a workspace document cannot be saved.
-    fn save_before_tab_change(&mut self) -> bool {
+    pub(crate) fn save_before_tab_change(&mut self) -> bool {
         if cfg!(feature = "design-app") && self.home.is_none() && self.lib_file.is_some() && self.history.viewing.is_none() {
             if let Err(error) = self.write_library_file(true) {
                 self.show_toast(error, true);

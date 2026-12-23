@@ -70,10 +70,14 @@ pub enum HostEvent {
         request: u64,
         name: String,
         endpoint: EndpointId,
+        /// What the guest sent as [`crate::GuestOptions::credentials`].
+        credentials: Option<String>,
     },
     PeerJoined {
         peer: PeerId,
         name: String,
+        /// The [`HostEvent::JoinRequest`] this guest was let in by, when it was asked about.
+        request: Option<u64>,
     },
     PeerLeft {
         peer: PeerId,
@@ -107,7 +111,7 @@ struct Inner {
     peers: Mutex<HashMap<PeerId, Slot>>,
     next_peer: AtomicU32,
     next_request: AtomicU64,
-    pending: Mutex<HashMap<u64, oneshot::Sender<bool>>>,
+    pending: Mutex<HashMap<u64, oneshot::Sender<Result<(), JoinError>>>>,
     /// Secrets of guests who may come back without being asked again.
     trusted: Mutex<HashSet<String>>,
     /// The `resume` secret each connected guest presented, until the app picks it up.
@@ -200,9 +204,25 @@ impl Host {
 
     /// Answer a [`HostEvent::JoinRequest`].
     pub fn respond(&self, request: u64, accept: bool) {
+        self.answer(request, if accept { Ok(()) } else { Err(JoinError::Denied) });
+    }
+
+    /// [`Host::respond`] with the reason for a refusal.
+    pub fn answer(&self, request: u64, verdict: Result<(), JoinError>) {
         if let Some(tx) = self.inner.pending.lock().unwrap().remove(&request) {
-            let _ = tx.send(accept);
+            let _ = tx.send(verdict);
         }
+    }
+
+    /// A ticket for this computer: the usual one plus the loopback address, so a guest here gets in
+    /// without any network.
+    pub fn local_ticket(&self) -> Option<Ticket> {
+        let mut t = self.ticket()?;
+        for a in self.inner.endpoint.get()?.bound_sockets() {
+            let ip: std::net::IpAddr = if a.is_ipv4() { std::net::Ipv4Addr::LOCALHOST.into() } else { std::net::Ipv6Addr::LOCALHOST.into() };
+            t.addr = t.addr.with_ip_addr((ip, a.port()).into());
+        }
+        Some(t)
     }
 
     /// Lets a guest who shows this `resume` secret in without asking again (approval and the
@@ -358,14 +378,14 @@ async fn handle_incoming(inner: Arc<Inner>, incoming: iroh::endpoint::Incoming) 
         conn.close(CLOSE_REFUSED.into(), b"handshake failed");
         return;
     };
-    let Joined { peer, name, mut rx, tx, resume } = joined;
+    let Joined { peer, name, mut rx, tx, resume, request } = joined;
 
     let (qtx, mut qrx) = mpsc::channel::<Arc<Vec<u8>>>(QUEUE);
     if let Some(t) = resume {
         inner.presented.lock().unwrap().insert(peer, t);
     }
     inner.peers.lock().unwrap().insert(peer, Slot { tx: qtx, conn: conn.clone() });
-    inner.events.emit(HostEvent::PeerJoined { peer, name });
+    inner.events.emit(HostEvent::PeerJoined { peer, name, request });
 
     let writer = {
         let conn = conn.clone();
@@ -415,6 +435,7 @@ struct Joined {
     rx: iroh::endpoint::RecvStream,
     tx: iroh::endpoint::SendStream,
     resume: Option<String>,
+    request: Option<u64>,
 }
 
 /// Run the handshake. On `Err` the guest was refused (and told) or vanished.
@@ -444,27 +465,29 @@ async fn handshake(inner: &Arc<Inner>, conn: &Connection, remote: EndpointId) ->
     if inner.peers.lock().unwrap().len() >= inner.opts.max_peers && !trusted {
         return refuse(inner, conn, tx, name, remote, JoinError::Full).await;
     }
+    let mut asked = None;
     if inner.opts.require_approval && !trusted {
         let request = inner.next_request.fetch_add(1, Ordering::Relaxed);
         let (atx, arx) = oneshot::channel();
         inner.pending.lock().unwrap().insert(request, atx);
-        inner.events.emit(HostEvent::JoinRequest { request, name: name.clone(), endpoint: remote });
+        inner.events.emit(HostEvent::JoinRequest { request, name: name.clone(), endpoint: remote, credentials: hello.credentials.clone() });
         let mut stop = inner.stop.subscribe();
         let verdict = tokio::select! {
-            v = timeout(APPROVAL_TIMEOUT, arx) => matches!(v, Ok(Ok(true))),
+            v = timeout(APPROVAL_TIMEOUT, arx) => v.ok().and_then(Result::ok).unwrap_or(Err(JoinError::Denied)),
             _ = conn.closed() => { inner.pending.lock().unwrap().remove(&request); return Err(()); }
-            _ = stop.wait_for(|s| *s) => false,
+            _ = stop.wait_for(|s| *s) => Err(JoinError::Denied),
         };
         inner.pending.lock().unwrap().remove(&request);
-        if !verdict {
-            return refuse(inner, conn, tx, name, remote, JoinError::Denied).await;
+        if let Err(error) = verdict {
+            return refuse(inner, conn, tx, name, remote, error).await;
         }
+        asked = Some(request);
     }
     let peer = inner.next_peer.fetch_add(1, Ordering::Relaxed);
     let reply = serde_json::to_vec(&Reply::Welcome { peer }).map_err(|_| ())?;
     let wire = frame::encode(&reply).map_err(|_| ())?;
     frame::write_wire(&mut tx, &wire).await.map_err(|_| ())?;
-    Ok(Joined { peer, name, rx, tx, resume: hello.resume })
+    Ok(Joined { peer, name, rx, tx, resume: hello.resume, request: asked })
 }
 
 /// Tell the guest why, record it, and wait for the guest to hang up.

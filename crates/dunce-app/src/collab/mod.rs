@@ -80,6 +80,8 @@ pub struct GuestState {
     /// The host's digest of each image key.
     pub digests: HashMap<String, String>,
     pub fonts: exchange::FontAsk,
+    /// A file of the team we are signed in to, not a session someone shared.
+    pub team: bool,
 }
 
 impl GuestState {
@@ -94,6 +96,8 @@ pub struct Joining {
     pub link: Box<dyn GuestLink>,
     pub role: Role,
     pub redial: Option<Redial>,
+    /// See [`GuestState::team`].
+    pub team: bool,
 }
 
 #[derive(Default)]
@@ -156,6 +160,10 @@ impl CollabState {
     pub fn connected(&self) -> bool {
         self.host.is_some() || self.guest.as_ref().is_some_and(|g| g.live())
     }
+    /// A file of the team is open.
+    pub fn team_file(&self) -> bool {
+        self.guest.as_ref().is_some_and(|g| g.team && g.ended.is_none())
+    }
     /// The question to ask before leaving the file, if there is a live session to lose.
     fn leave_dialog(&self) -> Option<Dialog> {
         let (title, body, ok) = if let Some(h) = &self.host {
@@ -165,6 +173,15 @@ impl CollabState {
                 n => format!("{n} people will be disconnected."),
             };
             ("Stop sharing?", body, "Stop sharing")
+        } else if self.guest.as_ref().is_some_and(|g| g.team && g.live()) {
+            // the server has it; the last edits are sent on the way out
+            return None;
+        } else if self.team_file() {
+            (
+                "Leave the file?",
+                "The team cannot be reached right now. Changes made since the connection dropped will be lost. Save a copy to keep them.".to_string(),
+                "Leave",
+            )
         } else if self.guest.as_ref().is_some_and(|g| g.ended.is_none()) {
             ("Leave the session?", "You will be disconnected. Save a copy first if you want to keep this file.".to_string(), "Leave")
         } else {
@@ -236,8 +253,10 @@ impl App {
     /// Leaves or ends whatever session there is. The document stays.
     pub fn end_collab(&mut self) {
         self.collab.host = None;
-        if let Some(g) = self.collab.guest.take() {
-            g.link.leave();
+        match self.collab.guest.take() {
+            Some(g) if g.team => self.drain_team_file(g),
+            Some(g) => g.link.leave(),
+            None => {}
         }
         if let Some(j) = self.collab.joining.take() {
             j.link.leave();
@@ -276,7 +295,7 @@ impl App {
     /// [`Self::join_with`] that can dial again when the connection drops.
     pub fn join_with_redial(&mut self, link: Box<dyn GuestLink>, redial: Option<Redial>) {
         self.end_collab();
-        self.collab.joining = Some(Joining { link, role: Role::Editor, redial });
+        self.collab.joining = Some(Joining { link, role: Role::Editor, redial, team: false });
     }
 
     /// Whether it is fine to leave the open file now. While sharing or joined it asks first
@@ -696,6 +715,8 @@ fn joining_io(app: &mut App, now: f64) {
         if let Some(j) = app.collab.join.as_mut() {
             j.error = Some(e);
             j.connecting = false;
+        } else {
+            app.show_toast(e, true);
         }
     } else if let Some(s) = snapshot {
         if let Some(j) = app.collab.joining.take() {
@@ -722,6 +743,7 @@ fn finish_join(app: &mut App, j: Joining, snapshot: ServerMsg, digests: Vec<Imag
     app.home = None;
     app.collab.pacing = Pacing { rev: app.canvas.tiles.rev(), ..Default::default() };
     app.collab.pres.reset();
+    let team = j.team;
     let digests = digests.into_iter().map(|i| (i.key, i.digest)).collect();
     let mut g = GuestState {
         link: j.link,
@@ -733,6 +755,7 @@ fn finish_join(app: &mut App, j: Joining, snapshot: ServerMsg, digests: Vec<Imag
         reconnect: None,
         digests,
         fonts: Default::default(),
+        team: j.team,
     };
     let mut queue = VecDeque::new();
     exchange::send_out(app, &mut g, requests, &mut queue);
@@ -745,7 +768,9 @@ fn finish_join(app: &mut App, j: Joining, snapshot: ServerMsg, digests: Vec<Imag
     }
     app.collab.guest = Some(g);
     app.collab.join = None;
-    app.show_toast("Joined the session", false);
+    if !team {
+        app.show_toast("Joined the session", false);
+    }
 }
 
 /// Moves the view to the person being followed, until the user pans, zooms or changes page.

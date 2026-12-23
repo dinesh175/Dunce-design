@@ -109,7 +109,7 @@ fn active_collab_session_skips_external_file_polling() {
         fn send_presence(&self, _bytes: &[u8]) {}
         fn leave(&self) {}
     }
-    s.shell.app.collab.joining = Some(crate::collab::Joining { link: Box::new(DummyGuest), role: dunce_collab::Role::Editor, redial: None });
+    s.shell.app.collab.joining = Some(crate::collab::Joining { link: Box::new(DummyGuest), role: dunce_collab::Role::Editor, redial: None, team: false });
     assert!(s.shell.app.collab.active(), "collab must be active");
 
     write_doc(&path, "FromOutside");

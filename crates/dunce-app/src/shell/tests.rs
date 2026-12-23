@@ -975,6 +975,7 @@ mod libraries;
 mod lint;
 mod parity;
 mod plugins;
+mod team;
 mod unsaved;
 mod updater;
 

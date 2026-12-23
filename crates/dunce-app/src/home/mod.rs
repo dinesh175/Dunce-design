@@ -30,6 +30,8 @@ pub enum Section {
     Recents,
     Projects,
     Starred,
+    /// Files shared with the people of a team (see `team`).
+    Team,
     /// A project, optionally narrowed to one folder.
     Project(String, Option<String>),
     Trash,
@@ -113,6 +115,8 @@ pub struct Home {
     pub thumbs: thumb::Textures,
     /// Design file or board, per file.
     pub kinds: thumb::Kinds,
+    /// Files can be shared with the team right now.
+    pub team_add: bool,
 }
 
 impl Default for Home {
@@ -143,6 +147,7 @@ impl Home {
             side_scroll: 0.0,
             thumbs: Default::default(),
             kinds: Default::default(),
+            team_add: false,
         }
     }
 
@@ -180,7 +185,7 @@ impl Home {
                 Section::Recents => self.snap.files.clone(),
                 Section::Starred => self.snap.files.iter().filter(|f| f.starred).cloned().collect(),
                 Section::Project(p, folder) => self.snap.files.iter().filter(|f| &f.project == p && &f.folder == folder).cloned().collect(),
-                Section::Trash | Section::Projects => vec![],
+                Section::Trash | Section::Projects | Section::Team => vec![],
             }
         };
         match self.sort {
@@ -216,6 +221,7 @@ impl Home {
             Section::Recents => "Recents".into(),
             Section::Projects => "Projects".into(),
             Section::Starred => "Starred".into(),
+            Section::Team => "Team".into(),
             Section::Trash => "Trash".into(),
             Section::Project(p, _) => self.snap.project_name(p).to_string(),
         }
@@ -240,6 +246,8 @@ pub enum Act {
     /// Opens the Join session dialog.
     JoinSession,
     EditProfile,
+    /// Puts a copy of a file into the team.
+    ShareToTeam(String),
     NewOrganization,
     SwitchOrganization(Option<String>),
     NewProject,
@@ -279,7 +287,12 @@ pub fn show(app: &mut App, ui: &mut Ui) {
     let organization = app.workspace.as_ref().map(|workspace| {
         workspace.organizations().iter().find(|org| Some(org.id.as_str()) == workspace.active()).map_or("Local workspace", |org| org.name.as_str())
     });
-    main_view::show(&lib, &mut h, ui, main, &mut acts, organization);
+    if h.section == Section::Team && !h.searching() {
+        crate::team::show(app, &mut h, ui, main, &mut acts);
+    } else {
+        main_view::show(&lib, &mut h, ui, main, &mut acts, organization);
+    }
+    h.team_add = app.team.can_add();
     menus(&mut h, ui.ctx(), &mut acts);
     drag_ghost(&mut h, ui, &mut acts);
     // Escape clears the search.
@@ -324,7 +337,7 @@ pub fn context_entries(h: &Home, target: &Target) -> Vec<(crate::widgets::menu::
     match target {
         Target::File(id) => {
             let starred = h.file(id).is_some_and(|f| f.starred);
-            vec![
+            let mut v = vec![
                 (MenuItem::new("Open"), Act::Open(id.clone())),
                 (MenuItem::new("Open in new window").sep(), Act::OpenWindow(id.clone())),
                 (MenuItem::new("Rename"), Act::RenameFile(id.clone())),
@@ -333,7 +346,11 @@ pub fn context_entries(h: &Home, target: &Target) -> Vec<(crate::widgets::menu::
                 (MenuItem::new(if starred { "Remove star" } else { "Star" }), Act::Star(id.clone(), !starred)),
                 (MenuItem::new("Show in folder").sep(), Act::Reveal(id.clone())),
                 (MenuItem::new("Move to trash"), Act::Trash(id.clone())),
-            ]
+            ];
+            if h.team_add {
+                v.insert(2, (MenuItem::new("Share with team").sep(), Act::ShareToTeam(id.clone())));
+            }
+            v
         }
         Target::Project(id) => vec![
             (MenuItem::new("New folder"), Act::NewFolder(id.clone(), None)),
@@ -441,6 +458,10 @@ pub fn apply(app: &mut App, act: Act) {
             app.new_library_board(target);
         }
         Act::JoinSession => app.open_join(None),
+        Act::ShareToTeam(id) => {
+            app.share_to_team(&id);
+            changed = false;
+        }
         Act::Import => {
             let dialog = dunce_platform::dialog::FileDialog::new()
                 .add_filter("Design files", &["fig", "pen", "json", "svg", "dunce", "desigma"])

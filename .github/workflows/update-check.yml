@@ -1,0 +1,55 @@
+name: Update check
+
+# Run by hand after a release: an older Mac build updates itself to the published version and opens.
+on:
+  workflow_dispatch:
+
+env:
+  RUST_VERSION: "1.93.1"
+  CARGO_TERM_COLOR: always
+  # older than every release
+  DUNCE_VERSION: "0.1.0"
+
+permissions:
+  contents: read
+
+jobs:
+  macos:
+    name: Update an old Mac app
+    runs-on: macos-15
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: ${{ env.RUST_VERSION }}
+          targets: aarch64-apple-darwin,x86_64-apple-darwin
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: release-macos-universal
+
+      - name: Build and install the old version
+        run: |
+          for t in aarch64-apple-darwin x86_64-apple-darwin; do
+            cargo build --release --locked --target "$t" -p dunce-app -p dunce-diff -p dunce-mcp
+          done
+          scripts/package-macos.sh "$DUNCE_VERSION"
+          mkdir old
+          tar -xzf "dist/dunce-$DUNCE_VERSION-macos-universal.tar.gz" -C old
+          cp -R "old/dunce-$DUNCE_VERSION-macos-universal/Dunce Design.app" /Applications/
+
+      - name: Let it update itself
+        run: |
+          bin="/Applications/Dunce Design.app/Contents/MacOS/dunce"
+          "$bin" --version
+          "$bin" --update
+          for i in $(seq 1 60); do
+            pgrep -f "Dunce Design.app/Contents/MacOS/dunce" && break
+            sleep 2
+          done
+          now=$("$bin" --version)
+          echo "$now"
+          test "$now" != "dunce $DUNCE_VERSION"
+          pgrep -fl "Dunce Design.app/Contents/MacOS/dunce"

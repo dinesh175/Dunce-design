@@ -1,6 +1,6 @@
 # Dunce Design
 
-A local-first interface design editor, written in Rust. Frames, auto layout, grids, components and variants, variables, prototyping, motion, boards, decks, live collaboration and Figma file import, in a native desktop app for Windows, macOS and Linux and in the browser.
+A local-first interface design editor, written in Rust. Frames, auto layout, grids, components and variants, variables, prototyping, motion, boards, decks, live collaboration, teams hosted on your own computer, and Figma file import, in a native desktop app for Windows, macOS and Linux and in the browser.
 
 Dunce Design is **based on [desigma](https://github.com/deepfounder-ai/desigma)** by DeepFounder and its contributors, used under MIT OR Apache-2.0. It has its own name and icon, builds on the interface desigma designed, and is not affiliated with DeepFounder or Figma, Inc.
 

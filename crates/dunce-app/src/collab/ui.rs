@@ -34,6 +34,10 @@ const POP_W: f32 = 320.0;
 impl App {
     /// File → Join session…, the home screen button and `dunce://` links.
     pub fn open_join(&mut self, link: Option<String>) {
+        if let Some(l) = link.as_deref().filter(|l| crate::team::is_link(l)) {
+            self.open_team_link(l);
+            return;
+        }
         let again = link.clone();
         if !self.leave_ok(move |app| app.open_join(again)) {
             return;
@@ -112,7 +116,9 @@ pub fn topbar(app: &mut App, ui: &mut Ui, row: Rect) {
     }
     widgets::record(ui, "collab-share", br);
     if resp.clicked() {
-        if guest {
+        if guest && app.collab.team_file() {
+            app.go_home();
+        } else if guest {
             app.leave_session();
         } else {
             app.collab.share.open = !app.collab.share.open;
@@ -184,7 +190,7 @@ pub fn board_strip(app: &mut App, ui: &mut Ui, canvas: Rect) {
 // ---------------------------------------------------------------------------------------------
 // Share popover
 
-fn switch(ui: &mut Ui, rect: Rect, id: &str, on: bool) -> bool {
+pub(crate) fn switch(ui: &mut Ui, rect: Rect, id: &str, on: bool) -> bool {
     let resp = ui.interact(rect, ui.id().with(id), Sense::click());
     let p = ui.painter();
     p.rect_filled(rect, theme::cr(8), if on { theme::BG_BRAND } else { theme::BG_TERTIARY });
@@ -193,7 +199,7 @@ fn switch(ui: &mut Ui, rect: Rect, id: &str, on: bool) -> bool {
     resp.clicked()
 }
 
-fn text_field(ui: &mut Ui, rect: Rect, id: Id, text: &mut String, hint: &str, password: bool) -> egui::Response {
+pub(crate) fn text_field(ui: &mut Ui, rect: Rect, id: Id, text: &mut String, hint: &str, password: bool) -> egui::Response {
     let p = ui.painter().clone();
     p.rect_filled(rect, theme::cr(theme::RADIUS_MEDIUM), theme::BG_SECONDARY);
     let te = egui::TextEdit::singleline(text)
@@ -209,11 +215,11 @@ fn text_field(ui: &mut Ui, rect: Rect, id: Id, text: &mut String, hint: &str, pa
     ui.put(rect, te)
 }
 
-fn label(p: &Painter, x: f32, y: f32, s: &str) {
+pub(crate) fn label(p: &Painter, x: f32, y: f32, s: &str) {
     p.text(Pos2::new(x, y + 8.0), Align2::LEFT_CENTER, s, theme::font_small_medium(), theme::TEXT_SECONDARY);
 }
 
-fn paragraph(p: &Painter, x: f32, y: &mut f32, w: f32, s: &str) {
+pub(crate) fn paragraph(p: &Painter, x: f32, y: &mut f32, w: f32, s: &str) {
     let g = p.layout(s.to_string(), theme::font_small(), theme::TEXT_SECONDARY, w);
     let h = g.size().y;
     p.galley(Pos2::new(x, *y), g, theme::TEXT_SECONDARY);
@@ -559,6 +565,10 @@ pub fn join_dialog(app: &mut App, ctx: &Context) {
         app.cancel_join();
         return;
     }
+    if submit && crate::team::is_link(&j.link) {
+        app.open_team_link(&j.link);
+        return;
+    }
     if submit && !j.link.trim().is_empty() && !j.name.trim().is_empty() {
         let name = j.name.trim().to_string();
         match app.join_session(ctx, j.link.trim(), &name, &j.password) {
@@ -588,10 +598,12 @@ pub fn banner(app: &mut App, ui: &mut Ui, canvas: Rect) {
         return;
     }
     let (text, can_save) = match &g.ended {
+        Some(super::link::Closed::Kicked) if g.team => ("You no longer have access to this file \u{2014} you can save a copy".to_string(), true),
         Some(super::link::Closed::Kicked) => ("The host removed you from the session \u{2014} you can save a copy".to_string(), true),
         Some(super::link::Closed::Lost(_)) => ("Connection lost \u{2014} you can save a copy".to_string(), true),
         Some(_) => ("Session ended \u{2014} you can save a copy".to_string(), true),
         None if g.reconnect.is_some() => ("Reconnecting\u{2026} your changes are kept and sync when you are back".to_string(), false),
+        None if g.role == Role::Viewer && g.team => ("You can view this file. The owner of the team can let you edit it".to_string(), false),
         None if g.role == Role::Viewer => ("You are viewing this file. The host has turned editing off for you".to_string(), false),
         None => return,
     };

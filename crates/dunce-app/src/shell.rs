@@ -285,6 +285,7 @@ impl Shell {
             Some("share") => app.open_share(),
             Some("collab") => crate::collab::preview(&mut app),
             Some(p @ ("updater" | "updater-banner")) => crate::updater::preset(&mut app, p),
+            Some(p @ ("team" | "team-invite")) => crate::team::preset(&mut app, p),
             Some(panel @ ("variables" | "variables-floating")) => {
                 app.vars.full = panel == "variables";
                 app.open_variables();
@@ -771,6 +772,7 @@ impl eframe::App for Shell {
         self.app.poll_bridge();
         self.handle_opens(ctx);
         crate::collab::pump(&mut self.app, ctx);
+        crate::team::pump(&mut self.app, ctx);
         crate::aiimg::pump(&mut self.app);
         self.app.poll_picks();
     }
@@ -907,6 +909,7 @@ impl Shell {
             crate::decks::ui::flush_notes(&mut self.app);
             self.app.save_close_version();
             self.app.flush_autosave();
+            self.app.team_shutdown();
             // "Restart to update": everything is saved, so the new version can start now
             crate::updater::install::run_stashed();
         }

@@ -56,13 +56,13 @@ pub fn default_dir() -> PathBuf {
 }
 
 const JOIN: &str = "dunce://join/";
+const TEAM: &str = "dunce://team/";
 const OPEN: &str = "dunce://open";
 
-/// A `dunce://join/...` link without control characters and of a sane length.
+/// A `dunce://join/...` or `dunce://team/...` link without control characters and of a sane length.
 pub fn valid_link(link: &str) -> bool {
     link.len() <= MAX_LINE - 32
-        && link.get(..JOIN.len()).is_some_and(|p| p.eq_ignore_ascii_case(JOIN))
-        && link.len() > JOIN.len()
+        && [JOIN, TEAM].iter().any(|s| link.len() > s.len() && link.get(..s.len()).is_some_and(|p| p.eq_ignore_ascii_case(s)))
         && !link.chars().any(char::is_control)
 }
 
@@ -296,7 +296,8 @@ mod tests {
     #[test]
     fn links_are_case_insensitive_and_files_must_be_absolute() {
         assert!(valid_link("DUNCE://join/abc"));
-        assert!(!valid_link("dunce://open/abc"));
+        assert!(valid_link("dunce://team/abc/0123"));
+        assert!(!valid_link("dunce://open/abc") && !valid_link("dunce://team/"));
         assert!(is_open_link("dunce://open"));
         assert!(is_open_link("DUNCE://OPEN#identity_token=abc"));
         assert!(is_open_link("dunce://open?from=shell"));

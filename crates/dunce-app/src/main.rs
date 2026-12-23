@@ -52,6 +52,11 @@ mod showcase;
 mod styles;
 #[cfg(feature = "open-url")]
 mod sysopen;
+#[cfg(not(target_arch = "wasm32"))]
+mod team;
+#[cfg(target_arch = "wasm32")]
+#[path = "team/web.rs"]
+mod team;
 mod textedit;
 mod textmeasure;
 mod theme;
@@ -132,6 +137,16 @@ fn main() {
     }
     if opts.version {
         println!("dunce {VERSION}");
+        return;
+    }
+    if opts.update {
+        match updater::from_command_line() {
+            Ok(msg) => println!("dunce: {msg}"),
+            Err(e) => {
+                eprintln!("dunce: {e}");
+                std::process::exit(1);
+            }
+        }
         return;
     }
     if opts.print_library_path {

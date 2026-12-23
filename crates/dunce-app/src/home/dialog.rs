@@ -32,6 +32,12 @@ pub enum Intent {
     About,
     /// Leaving the open file while sharing it or joined to it.
     LeaveSession,
+    TeamRenameFile(String),
+    TeamRemoveFile(String),
+    TeamRemovePerson(String),
+    /// The owner stops the team server.
+    TeamOff,
+    TeamSignOut,
 }
 
 /// One row of the project picker: a project or one of its folders.
@@ -554,7 +560,11 @@ pub fn finish(app: &mut App, d: Dialog) {
         }
         return;
     }
-    if crate::history::finish_dialog(app, &d) || crate::dev::finish_dialog(app, &d) || crate::collab::finish_dialog(app, &d) {
+    if crate::history::finish_dialog(app, &d)
+        || crate::dev::finish_dialog(app, &d)
+        || crate::collab::finish_dialog(app, &d)
+        || crate::team::finish_dialog(app, &d)
+    {
         return;
     }
     let Some(lib) = app.lib.clone() else { return };
@@ -618,6 +628,11 @@ pub fn finish(app: &mut App, d: Dialog) {
         | Intent::Shortcuts
         | Intent::About
         | Intent::LeaveSession
+        | Intent::TeamRenameFile(_)
+        | Intent::TeamRemoveFile(_)
+        | Intent::TeamRemovePerson(_)
+        | Intent::TeamOff
+        | Intent::TeamSignOut
         | Intent::AuthorName
         | Intent::NameVersion(_)
         | Intent::OpenDevLink(_) => {

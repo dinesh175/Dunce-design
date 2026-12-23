@@ -21,3 +21,4 @@ dunce-library.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 tokio = { version = "1", features = ["rt", "signal"] }
+argon2 = { version = "0.5", features = ["std"] }

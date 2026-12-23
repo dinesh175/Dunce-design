@@ -96,6 +96,9 @@ pub enum JoinError {
     Connect(String),
     #[error("the host did not answer in time")]
     Timeout,
+    /// Turned away by the app behind the host, with its own explanation.
+    #[error("{0}")]
+    Refused(String),
     #[error("protocol error: {0}")]
     Protocol(String),
 }

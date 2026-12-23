@@ -30,6 +30,9 @@ pub struct Hello {
     /// without asking again. Opaque to this crate (the sync layer issues and checks it).
     #[serde(default)]
     pub resume: Option<String>,
+    /// What an app-level login needs (see [`crate::GuestOptions::credentials`]). Opaque to this crate.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub credentials: Option<String>,
 }
 
 #[derive(Serialize, Deserialize)]

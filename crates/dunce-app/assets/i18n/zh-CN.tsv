@@ -533,3 +533,47 @@ In a browser the editor runs in one tab	在浏览器中，编辑器只能在一�
 Cannot paste image: invalid dimensions	无法粘贴图片：尺寸无效
 No supported clipboard content	剪贴板中没有支持的内容
 Open a project design file before pasting multiple documents	粘贴多个文档前，请先打开一个项目设计文件
+
+# Team
+Team	团队
+Added to the team	已添加到团队
+Saved in the team	已保存到团队
+Share with team	分享给团队
+You are already in a team. Leave it first to join another	您已在一个团队中。请先退出，再加入其他团队
+This file is too large to add to a team (over 60 MB)	此文件过大，无法添加到团队（超过 60 MB）
+Start a team on this computer	在这台电脑上创建团队
+This computer becomes the server. Invite people with a link: they choose a password once, and after that your team's files are simply there for them. It works while Dunce Design is open here.	这台电脑将成为服务器。用链接邀请他人：他们只需设置一次密码，之后就能直接看到团队文件。Dunce Design 在此处打开时可用。
+Team name	团队名称
+For example Studio	例如：工作室
+Starting…	正在启动…
+Turn the team on	开启团队
+Start the team	创建团队
+Log in to a team	登录团队
+Paste the link you were sent. The first time, choose the name and password you will use from now on.	粘贴收到的链接。首次登录时，请设置今后使用的名称和密码。
+Team link	团队链接
+Your name	您的名称
+Password	密码
+Shown next to your cursor	显示在您的光标旁
+At least {} characters	至少 {} 个字符
+Connecting…	正在连接…
+Log in	登录
+Log out	退出登录
+Turn off	关闭
+New team file	新建团队文件
+Invite people	邀请成员
+Opening the file…	正在打开文件…
+This computer is the server. Keep Dunce Design open and the computer awake while people work.	这台电脑是服务器。他人工作时，请保持 Dunce Design 打开且电脑不休眠。
+Connected	已连接
+Files	文件
+People	成员
+No files yet. Make a new team file, or right-click one of your files and choose Share with team.	还没有文件。请新建团队文件，或右键点击您的文件并选择“分享给团队”。
+Open now:	正在编辑：
+Remove from the team	从团队中移除
+you	您
+Owner	所有者
+Can edit	可编辑
+View only	仅查看
+Remove	移除
+Copy link	复制链接
+This person can	此人可以
+Send this link to one person. They open it in Dunce Design, choose a password, and are in. Make a new link for the next person.	将此链接发送给一个人。对方在 Dunce Design 中打开并设置密码即可加入。邀请下一位时请生成新链接。

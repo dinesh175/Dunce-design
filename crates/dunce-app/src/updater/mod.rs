@@ -327,6 +327,28 @@ impl App {
     }
 }
 
+/// `dunce --update`: the whole update without a window. Returns what happened, for the terminal.
+pub fn from_command_line() -> Result<String, String> {
+    if !crate::RELEASE_BUILD {
+        return Err("this is a development build; it is updated by building from source".into());
+    }
+    let Some(release) = newest(&fetch_listing()?, crate::VERSION)? else {
+        return Ok(format!("Dunce Design {} is up to date", crate::VERSION));
+    };
+    let target = install::detect()?;
+    let last = std::cell::RefCell::new(Install::Idle);
+    job::run(&release, &target, &AtomicBool::new(false), &|state| *last.borrow_mut() = state);
+    match last.into_inner() {
+        Install::Ready(prepared) => {
+            install::stash(install::commit(&prepared)?);
+            install::run_stashed();
+            Ok(format!("Updating from {} to {}", crate::VERSION, release.version))
+        }
+        Install::Failed(e) => Err(e),
+        _ => Err("the update stopped unexpectedly".into()),
+    }
+}
+
 /// `--panel updater` / `updater-banner` (screenshots): checks right away, blocking, and shows the dialog or
 /// the banner. Point `DUNCE_UPDATE_URL` at a file to keep it offline.
 pub fn preset(app: &mut App, panel: &str) {

@@ -84,6 +84,7 @@ impl Host {
 #[derive(Clone, Debug, Default)]
 pub struct GuestOptions {
     pub network: Network,
+    pub credentials: Option<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]

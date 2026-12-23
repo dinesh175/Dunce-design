@@ -62,7 +62,14 @@ pub fn show(h: &mut Home, ui: &mut Ui, rect: Rect, acts: &mut Vec<Act>, workspac
     y += 32.0 + 12.0;
 
     // ---- Recents / Starred
-    for (icon, label, section, key) in [(Icon::Clock, "Recents", Section::Recents, "recents"), (Icon::Star, "Starred", Section::Starred, "starred")] {
+    for (icon, label, section, key) in [
+        (Icon::Clock, "Recents", Section::Recents, "recents"),
+        (Icon::Star, "Starred", Section::Starred, "starred"),
+        (Icon::Link, "Team", Section::Team, "team"),
+    ] {
+        if section == Section::Team && !crate::team::AVAILABLE {
+            continue;
+        }
         let r = Rect::from_min_size(Pos2::new(x0 + 8.0, y), Vec2::new(w - 16.0, ROW_H));
         let selected = h.section == section && !h.searching();
         if row(ui, r, Id::new(("home-nav", key)), icon, crate::i18n::tr(label), 0.0, selected, false, key).clicked() {

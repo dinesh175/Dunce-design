@@ -139,7 +139,7 @@ impl HostLink for NetHost {
                 HostEvent::Ready(t) => HostEv::Ready { link: t.to_link() },
                 HostEvent::Failed(s) => HostEv::Failed(s),
                 HostEvent::JoinRequest { request, name, .. } => HostEv::Request { id: request, name },
-                HostEvent::PeerJoined { peer, name } => HostEv::Joined { peer, name },
+                HostEvent::PeerJoined { peer, name, .. } => HostEv::Joined { peer, name },
                 HostEvent::PeerLeft { peer } => HostEv::Left { peer },
                 HostEvent::Message { peer, bytes } => HostEv::Msg { peer, bytes },
                 HostEvent::Presence { peer, bytes } => HostEv::Presence { peer, bytes },
@@ -193,6 +193,20 @@ impl NetGuest {
     /// [`Self::join`] showing the secret of an earlier visit.
     pub fn join_resume(ticket: &Ticket, name: &str, password: Option<&str>, wake: Box<dyn Fn() + Send + Sync>, resume: Option<String>) -> Result<Self, String> {
         let g = Guest::join_resume(ticket, name, password, GuestOptions { network: network(), ..Default::default() }, resume).map_err(|e| e.to_string())?;
+        g.set_wake(wake);
+        Ok(Self(Some(g)))
+    }
+    /// Connects to a host that checks credentials instead of a password (a team).
+    #[cfg(not(target_arch = "wasm32"))]
+    pub fn with_credentials(
+        ticket: &Ticket,
+        name: &str,
+        credentials: String,
+        wake: Box<dyn Fn() + Send + Sync>,
+        resume: Option<String>,
+    ) -> Result<Self, String> {
+        let options = GuestOptions { network: network(), credentials: Some(credentials), ..Default::default() };
+        let g = Guest::join_resume(ticket, name, None, options, resume).map_err(|e| e.to_string())?;
         g.set_wake(wake);
         Ok(Self(Some(g)))
     }
@@ -257,6 +271,7 @@ pub fn join_error_text(e: &JoinError) -> String {
             format!("Cannot reach the host. Check the link and your internet connection, and that the host still has the file shared. ({s})")
         }
         JoinError::Timeout => "The host did not answer in time. Try again.".into(),
+        JoinError::Refused(s) => s.clone(),
         JoinError::Protocol(s) => format!("The host sent something unexpected ({s}). Make sure you both run the same version of Dunce Design."),
     }
 }

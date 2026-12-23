@@ -230,6 +230,7 @@ fn empty_state(h: &Home, ui: &Ui, area: Rect) {
         match &h.section {
             Section::Projects => ("No projects yet".into(), "Create a project to organize your design files.".into()),
             Section::Recents => ("No files yet".into(), "Create a design file, or import a .fig, .pen, .svg or .dunce file to get started.".into()),
+            Section::Team => ("No team files".into(), String::new()),
             Section::Starred => ("Nothing starred".into(), "Right-click a file and choose Star to keep it handy here.".into()),
             Section::Project(..) => ("This project is empty".into(), "Create a design file here, or drag files in from other projects.".into()),
             Section::Trash => ("Trash is empty".into(), "Files and projects you delete wait here until you empty the trash.".into()),

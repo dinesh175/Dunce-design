@@ -61,7 +61,7 @@ fn join_and_exchange_both_ways() {
     let (guest, peer) = join(&ticket, "Ann", None).unwrap();
     assert_eq!(peer, 1);
     let name = host_wait(&host, |e| match e {
-        HostEvent::PeerJoined { peer: 1, name } => Some(name),
+        HostEvent::PeerJoined { peer: 1, name, .. } => Some(name),
         _ => None,
     });
     assert_eq!(name, "Ann");

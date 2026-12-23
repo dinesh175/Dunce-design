@@ -28,11 +28,14 @@ pub struct GuestOptions {
     pub network: Network,
     /// Protocol version to announce; only tests change this.
     pub version: u32,
+    /// Shown to a host that asks about each guest ([`crate::HostEvent::JoinRequest`]), over the
+    /// encrypted connection.
+    pub credentials: Option<String>,
 }
 
 impl Default for GuestOptions {
     fn default() -> Self {
-        Self { network: Network::Internet, version: PROTOCOL_VERSION }
+        Self { network: Network::Internet, version: PROTOCOL_VERSION, credentials: None }
     }
 }
 
@@ -101,7 +104,7 @@ impl Guest {
         let (stop, _) = watch::channel(false);
         let (tx, rx) = mpsc::channel(QUEUE);
         let shared = Arc::new(Shared { events, state: Arc::new((Mutex::new(None), Condvar::new())), conn: Mutex::new(None), stop });
-        let hello = Hello { version: opts.version, name: name.to_string(), password: password.map(str::to_string), resume };
+        let hello = Hello { version: opts.version, name: name.to_string(), password: password.map(str::to_string), resume, credentials: opts.credentials };
         let main = rt.spawn(run(shared.clone(), ticket.clone(), hello, opts.network, rx));
         Ok(Guest { shared, queue, tx, rt: Some(rt), main: Some(main) })
     }
