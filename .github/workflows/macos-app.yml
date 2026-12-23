@@ -8,6 +8,9 @@ on:
       version:
         description: Version shown by macOS
         default: "0.1.0"
+      runner:
+        description: GitHub machine to build on, when the usual one is not available
+        default: macos-15
 
 env:
   RUST_VERSION: "1.93.1"
@@ -19,7 +22,7 @@ permissions:
 jobs:
   macos:
     name: Build and open the Mac app
-    runs-on: macos-15
+    runs-on: ${{ inputs.runner }}
     timeout-minutes: 90
     env:
       APP_VERSION: ${{ inputs.version }}
