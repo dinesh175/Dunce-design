@@ -55,7 +55,7 @@ pub fn show(app: &mut App, ctx: &Context) {
             ui.set_width(width);
             ui.spacing_mut().item_spacing = Vec2::new(0.0, 12.0);
             if app.plugins.install_form {
-                paragraph(ui, "Paste a manifest URL from dinesh175/Dunce-design-plugins.", theme::TEXT_SECONDARY);
+                paragraph(ui, "Paste a manifest URL from deepfounder-ai/desigma-plugins.", theme::TEXT_SECONDARY);
                 ui.add_space(4.0);
                 paragraph(ui, "Plugin URL", theme::TEXT);
                 let (field, _) = ui.allocate_exact_size(Vec2::new(ui.available_width(), 38.0), Sense::hover());
@@ -101,7 +101,7 @@ pub fn show(app: &mut App, ctx: &Context) {
                 let (icon_rect, _) = ui.allocate_exact_size(Vec2::new(ui.available_width(), 60.0), Sense::hover());
                 icons::paint(ui.painter(), Icon::Tools, icon_rect.center(), 28.0, theme::ICON_SECONDARY);
                 paragraph(ui, "Your plugin library starts here", theme::TEXT);
-                paragraph(ui, "Install a plugin from dinesh175/Dunce-design-plugins to keep its package on this device.", theme::TEXT_SECONDARY);
+                paragraph(ui, "Install a plugin from deepfounder-ai/desigma-plugins to keep its package on this device.", theme::TEXT_SECONDARY);
                 paragraph(ui, "Browser plugins can insert SVG icons into the open document. Each insertion supports Undo.", theme::TEXT_TERTIARY);
             } else {
                 paragraph(ui, &format!("{} installed on this device", app.plugins.installed.len()), theme::TEXT_SECONDARY);

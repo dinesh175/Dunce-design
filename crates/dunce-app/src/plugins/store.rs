@@ -10,7 +10,7 @@ use std::{
 };
 use url::Url;
 
-const REPOSITORY: &str = "dinesh175/Dunce-design-plugins";
+const REPOSITORY: &str = "deepfounder-ai/desigma-plugins";
 const MAX_BYTES: usize = 2 * 1024 * 1024;
 const MAX_TOTAL_BYTES: usize = 8 * 1024 * 1024;
 static NEXT_TEMP: AtomicU64 = AtomicU64::new(0);
@@ -460,14 +460,14 @@ mod tests {
     #[test]
     fn only_native_repository_manifests_are_accepted() {
         let raw = validate_url(URL).unwrap();
-        assert_eq!(raw, "https://raw.githubusercontent.com/dinesh175/Dunce-design-plugins/main/plugins/hello/manifest.json");
+        assert_eq!(raw, "https://raw.githubusercontent.com/deepfounder-ai/desigma-plugins/main/plugins/hello/manifest.json");
         assert_eq!(validate_url(&raw).unwrap(), raw);
         for bad in [
             "https://www.figma.com/community/plugin/735098390272716381/iconify",
             "https://github.com/other/dunce-plugins/blob/main/plugins/hello/manifest.json",
-            "https://raw.githubusercontent.com/dinesh175/Dunce-design-plugins/main/plugins/../manifest.json",
-            "https://raw.githubusercontent.com/dinesh175/Dunce-design-plugins/main/plugins/%2e%2e/manifest.json",
-            "https://user@github.com/dinesh175/Dunce-design-plugins/blob/main/plugins/hello/manifest.json",
+            "https://raw.githubusercontent.com/deepfounder-ai/desigma-plugins/main/plugins/../manifest.json",
+            "https://raw.githubusercontent.com/deepfounder-ai/desigma-plugins/main/plugins/%2e%2e/manifest.json",
+            "https://user@github.com/deepfounder-ai/desigma-plugins/blob/main/plugins/hello/manifest.json",
         ] {
             assert!(validate_url(bad).is_err(), "{bad}");
         }
