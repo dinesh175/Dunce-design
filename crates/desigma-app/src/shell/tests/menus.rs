@@ -34,9 +34,9 @@ fn hovering_opens_a_submenu_and_clicking_a_leaf_runs_it() {
     s.mv(Pos2::new(100.0, main_row_center(3)));
     s.frame(vec![]);
     // Edit submenu: top aligned with the hovered row minus the 8px padding; "Select all" is its
-    // 7th row after two 17px separators.
+    // 12th row after two 17px separators.
     let top = main_row_center(3) - 12.0 - theme::MENU_PADDING;
-    let y = top + theme::MENU_PADDING + 6.0 * 24.0 + 2.0 * crate::widgets::menu::SEP_H + 12.0;
+    let y = top + theme::MENU_PADDING + 11.0 * 24.0 + 2.0 * crate::widgets::menu::SEP_H + 12.0;
     s.mv(Pos2::new(300.0, y));
     s.click(Pos2::new(300.0, y));
     assert_eq!(s.app().ui.menu, None);

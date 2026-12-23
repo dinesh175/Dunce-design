@@ -3,10 +3,12 @@
 use std::collections::HashMap;
 
 use crate::{
-    home::{Act, Home, Section, Sort, Target, ViewMode, time::{relative, wall_ms}},
+    home::{
+        time::{relative, wall_ms},
+        Act, Home, Section, Sort, Target, ViewMode,
+    },
     icons::{self, Icon},
-    theme,
-    widgets,
+    theme, widgets,
 };
 use desigma_library::{FileEntry, Library, Project};
 use egui::{Align2, Rect, Sense, Ui, UiBuilder, Vec2};
@@ -50,10 +52,8 @@ pub(crate) fn show(lib: &Library, home: &mut Home, ui: &mut Ui, rect: Rect, acti
                 for project in row {
                     let entries = files.get(project.id.as_str());
                     let title = &project.name;
-                    let (area, response) = ui.allocate_exact_size(
-                        Vec2::new(if list { width } else { card_width }, if list { 48.0 } else { 136.0 }),
-                        Sense::click(),
-                    );
+                    let (area, response) =
+                        ui.allocate_exact_size(Vec2::new(if list { width } else { card_width }, if list { 48.0 } else { 136.0 }), Sense::click());
                     response.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, title.as_str()));
                     if response.clicked() {
                         actions.push(Act::Go(Section::Project(project.id.clone(), None)));
@@ -73,21 +73,31 @@ pub(crate) fn show(lib: &Library, home: &mut Home, ui: &mut Ui, rect: Rect, acti
                             let pos = area.min + Vec2::new(10.0 + index as f32 * (preview_width + 6.0), 10.0);
                             let preview = Rect::from_min_size(pos, Vec2::new(preview_width, 70.0));
                             p.rect_filled(preview, 5.0, theme::BG);
-                            if let Some((texture, size)) = entries.and_then(|entries| entries.get(index))
+                            if let Some((texture, size)) = entries
+                                .and_then(|entries| entries.get(index))
                                 .and_then(|entry| home.thumbs.get(ui.ctx(), lib, entry, &mut budget))
                                 .filter(|(_, size)| size.x > 0.0 && size.y > 0.0)
                             {
                                 let scale = (preview.width() / size.x).min(preview.height() / size.y);
-                                p.image(texture, Rect::from_center_size(preview.center(), size * scale),
-                                    Rect::from_min_max(egui::Pos2::ZERO, egui::pos2(1.0, 1.0)), egui::Color32::WHITE);
+                                p.image(
+                                    texture,
+                                    Rect::from_center_size(preview.center(), size * scale),
+                                    Rect::from_min_max(egui::Pos2::ZERO, egui::pos2(1.0, 1.0)),
+                                    egui::Color32::WHITE,
+                                );
                             }
                         }
                     }
                     let base = area.min + Vec2::new(34.0, if list { 5.0 } else { 88.0 });
                     icons::paint(&p, Icon::Folder, base + Vec2::new(-13.0, 13.0), 16.0, theme::ICON_SECONDARY);
                     p.text(base, Align2::LEFT_TOP, title, theme::font_body_strong(), theme::TEXT);
-                    p.text(base + Vec2::new(0.0, 19.0), Align2::LEFT_TOP,
-                        format!("Updated {}", relative(now, modified(project, entries))), theme::font_body(), theme::TEXT_SECONDARY);
+                    p.text(
+                        base + Vec2::new(0.0, 19.0),
+                        Align2::LEFT_TOP,
+                        format!("Updated {}", relative(now, modified(project, entries))),
+                        theme::font_body(),
+                        theme::TEXT_SECONDARY,
+                    );
                     widgets::record(ui, &format!("project-card-{}", project.id), area);
                 }
             });

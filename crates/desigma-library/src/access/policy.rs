@@ -4,47 +4,22 @@ use super::model::{Access, AccessError, Organization, OrganizationAccess, Princi
 
 impl OrganizationAccess {
     pub fn new(application_admins: impl IntoIterator<Item = String>) -> Self {
-        Self {
-            application_admins: application_admins.into_iter().collect(),
-            organizations: HashMap::new(),
-        }
+        Self { application_admins: application_admins.into_iter().collect(), organizations: HashMap::new() }
     }
 
-    pub fn create_organization(
-        &mut self,
-        actor: &str,
-        organization: String,
-        first_admin: String,
-    ) -> Result<(), AccessError> {
+    pub fn create_organization(&mut self, actor: &str, organization: String, first_admin: String) -> Result<(), AccessError> {
         if !self.application_admins.contains(actor) {
             return Err(AccessError::Forbidden);
         }
-        insert_new(
-            &mut self.organizations,
-            organization,
-            Organization { admins: HashSet::from([first_admin]), ..Organization::default() },
-        )
+        insert_new(&mut self.organizations, organization, Organization { admins: HashSet::from([first_admin]), ..Organization::default() })
     }
 
-    pub fn create_team(
-        &mut self,
-        actor: &str,
-        organization: &str,
-        team: String,
-        lead: String,
-    ) -> Result<(), AccessError> {
+    pub fn create_team(&mut self, actor: &str, organization: &str, team: String, lead: String) -> Result<(), AccessError> {
         let org = self.administer(actor, organization)?;
         insert_new(&mut org.teams, team, Team { members: HashSet::from([lead.clone()]), lead })
     }
 
-    pub fn set_team_member(
-        &mut self,
-        actor: &str,
-        organization: &str,
-        team: &str,
-        account: String,
-        member: bool,
-    ) -> Result<(), AccessError> {
+    pub fn set_team_member(&mut self, actor: &str, organization: &str, team: &str, account: String, member: bool) -> Result<(), AccessError> {
         let org = self.organizations.get_mut(organization).ok_or(AccessError::NotFound)?;
         let team = org.teams.get_mut(team).ok_or(AccessError::NotFound)?;
         if !org.admins.contains(actor) && team.lead != actor {
@@ -60,40 +35,17 @@ impl OrganizationAccess {
         Ok(())
     }
 
-    pub fn create_resource(
-        &mut self,
-        actor: &str,
-        organization: &str,
-        id: String,
-        kind: ResourceKind,
-        parent: Option<&str>,
-    ) -> Result<(), AccessError> {
+    pub fn create_resource(&mut self, actor: &str, organization: &str, id: String, kind: ResourceKind, parent: Option<&str>) -> Result<(), AccessError> {
         let org = self.administer(actor, organization)?;
         match (kind, parent) {
             (ResourceKind::Project, None) => {}
-            (ResourceKind::Folder | ResourceKind::File, Some(parent))
-                if org.resources.get(parent).is_some_and(|r| r.kind != ResourceKind::File) => {}
+            (ResourceKind::Folder | ResourceKind::File, Some(parent)) if org.resources.get(parent).is_some_and(|r| r.kind != ResourceKind::File) => {}
             _ => return Err(AccessError::InvalidHierarchy),
         }
-        insert_new(
-            &mut org.resources,
-            id,
-            Resource {
-                kind,
-                parent: parent.map(str::to_owned),
-                limited: false,
-                grants: HashMap::new(),
-            },
-        )
+        insert_new(&mut org.resources, id, Resource { kind, parent: parent.map(str::to_owned), limited: false, grants: HashMap::new() })
     }
 
-    pub fn set_limited(
-        &mut self,
-        actor: &str,
-        organization: &str,
-        folder: &str,
-        limited: bool,
-    ) -> Result<(), AccessError> {
+    pub fn set_limited(&mut self, actor: &str, organization: &str, folder: &str, limited: bool) -> Result<(), AccessError> {
         let org = self.administer(actor, organization)?;
         let resource = org.resources.get_mut(folder).ok_or(AccessError::NotFound)?;
         if resource.kind != ResourceKind::Folder {
@@ -104,14 +56,7 @@ impl OrganizationAccess {
     }
 
     /// A missing access value revokes the direct grant.
-    pub fn set_grant(
-        &mut self,
-        actor: &str,
-        organization: &str,
-        resource: &str,
-        principal: Principal,
-        access: Option<Access>,
-    ) -> Result<(), AccessError> {
+    pub fn set_grant(&mut self, actor: &str, organization: &str, resource: &str, principal: Principal, access: Option<Access>) -> Result<(), AccessError> {
         let org = self.administer(actor, organization)?;
         if let Principal::Team(team) = &principal {
             if !org.teams.contains_key(team) {
@@ -120,8 +65,12 @@ impl OrganizationAccess {
         }
         let resource = org.resources.get_mut(resource).ok_or(AccessError::NotFound)?;
         match access {
-            Some(access) => { resource.grants.insert(principal, access); }
-            None => { resource.grants.remove(&principal); }
+            Some(access) => {
+                resource.grants.insert(principal, access);
+            }
+            None => {
+                resource.grants.remove(&principal);
+            }
         }
         Ok(())
     }
@@ -134,10 +83,14 @@ impl OrganizationAccess {
         let mut access = None;
         loop {
             let direct = resource.grants.get(&Principal::Account(actor.to_owned())).copied();
-            let team = resource.grants.iter().filter_map(|(principal, access)| {
-                let Principal::Team(team) = principal else { return None };
-                org.teams.get(team)?.members.contains(actor).then_some(*access)
-            }).max();
+            let team = resource
+                .grants
+                .iter()
+                .filter_map(|(principal, access)| {
+                    let Principal::Team(team) = principal else { return None };
+                    org.teams.get(team)?.members.contains(actor).then_some(*access)
+                })
+                .max();
             access = access.max(direct).max(team);
             if resource.limited || access == Some(Access::Edit) {
                 return access;

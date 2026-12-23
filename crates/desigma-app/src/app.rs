@@ -114,6 +114,8 @@ pub struct UiState {
     pub multi_edit: bool,
     /// Open component dialog (create / edit property, configuration, expose nested, ...).
     pub comp_dialog: Option<crate::panels::comp_dialogs::Dialog>,
+    /// Bulk rename (Ctrl+R with several layers selected).
+    pub bulk_rename: Option<crate::bulkname::BulkRename>,
     /// Quick insert (Shift+I): the search text while open.
     pub quick_insert: Option<String>,
     /// Where "Go to main component" came from, for "Return to instance".
@@ -163,6 +165,8 @@ pub struct App {
     pub proto: crate::proto::ProtoState,
     /// Find and replace panel state (Ctrl+F).
     pub find: crate::find::FindState,
+    /// Accessibility checker panel.
+    pub a11y: crate::a11y::A11yState,
     pub ui: UiState,
     pub clip: Option<Clip>,
     pub(crate) document_session: String,
@@ -245,6 +249,7 @@ impl App {
             bridge: Default::default(),
             proto: Default::default(),
             find: Default::default(),
+            a11y: Default::default(),
             ui: UiState { pixel_grid: true, ..UiState::default() },
             clip: None,
             document_session: uuid::Uuid::new_v4().to_string(),

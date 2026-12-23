@@ -308,7 +308,12 @@ fn emit(doc: &Document, id: NodeId, parent: Parent, depth: usize, o: &mut Out) {
     style_mods(doc, n, &mut mods);
     if let Some(al) = own_al.filter(|_| !kids.is_empty()) {
         let horizontal = al.direction == LayoutDirection::Horizontal;
-        name = if horizontal { "Row" } else { "Column" };
+        let columns = al.grid_columns();
+        name = match (columns, horizontal) {
+            (Some(_), _) => "FlowRow",
+            (_, true) => "Row",
+            _ => "Column",
+        };
         block = true;
         padding_mods(doc, n, &al, &mut mods);
         finish_mods(doc, n, rot, &mut mods);
@@ -332,6 +337,12 @@ fn emit(doc: &Document, id: NodeId, parent: Parent, depth: usize, o: &mut Out) {
         if let Some(a) = arrangement {
             args.push(arg(format!("{} = {a}", if horizontal { "horizontalArrangement" } else { "verticalArrangement" })));
         }
+        if let Some(cols) = columns {
+            args.push(arg(format!("maxItemsInEachRow = {cols}")));
+            if al.counter_spacing > 0.0 {
+                args.push(arg(format!("verticalArrangement = Arrangement.spacedBy({}.dp)", num(al.counter_spacing))));
+            }
+        }
         let cross = match (al.counter_align, horizontal) {
             (LayoutAlign::Center, true) => "Alignment.CenterVertically",
             (LayoutAlign::Center, false) => "Alignment.CenterHorizontally",
@@ -340,7 +351,16 @@ fn emit(doc: &Document, id: NodeId, parent: Parent, depth: usize, o: &mut Out) {
             (_, true) => "Alignment.Top",
             (_, false) => "Alignment.Start",
         };
-        args.push(arg(format!("{} = {cross}", if horizontal { "verticalAlignment" } else { "horizontalAlignment" })));
+        args.push(arg(format!(
+            "{} = {cross}",
+            if columns.is_some() {
+                "itemVerticalAlignment"
+            } else if horizontal {
+                "verticalAlignment"
+            } else {
+                "horizontalAlignment"
+            }
+        )));
     } else {
         name = "Box";
         block = !kids.is_empty();

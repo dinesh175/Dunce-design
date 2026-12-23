@@ -1,20 +1,26 @@
 //! The organization selector reuses the native sidebar and menu styling.
 
-use crate::{home::Act, theme, widgets::menu::{MenuItem, MenuResult, popup_menu}};
+use crate::{
+    home::Act,
+    theme,
+    widgets::menu::{popup_menu, MenuItem, MenuResult},
+};
 use desigma_library::workspace::Workspace;
 use egui::{Align2, Id, Rect, Sense, Ui, Vec2};
 
 pub(crate) fn switcher(workspace: &Workspace, ui: &mut Ui, rect: Rect, anchor: &mut Option<Rect>, actions: &mut Vec<Act>) {
     let active = workspace.active();
     let organizations = workspace.organizations();
-    let label = organizations.iter().find(|org| Some(org.id.as_str()) == active)
-        .map_or("Local workspace", |org| org.name.as_str());
+    let label = organizations.iter().find(|org| Some(org.id.as_str()) == active).map_or("Local workspace", |org| org.name.as_str());
     let response = ui.interact(rect, Id::new("workspace-switcher"), Sense::click());
     let painter = ui.painter();
     crate::widgets::button_bg(painter, rect, &response, anchor.is_some(), theme::cr(theme::RADIUS_MEDIUM));
     painter.with_clip_rect(Rect::from_min_max(rect.min + Vec2::new(12.0, 0.0), rect.max - Vec2::new(34.0, 0.0))).text(
-        rect.left_center() + Vec2::new(12.0, 0.0), Align2::LEFT_CENTER,
-        label, theme::font_body_strong(), theme::TEXT,
+        rect.left_center() + Vec2::new(12.0, 0.0),
+        Align2::LEFT_CENTER,
+        label,
+        theme::font_body_strong(),
+        theme::TEXT,
     );
     crate::icons::paint(painter, crate::icons::Icon::ChevronDown, rect.right_center() - Vec2::new(16.0, 0.0), 12.0, theme::ICON_SECONDARY);
     if response.clicked() {

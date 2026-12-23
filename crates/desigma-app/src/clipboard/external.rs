@@ -8,8 +8,8 @@ use crate::{
     edit::Tx,
     layout,
 };
-use desigma_doc::{Command, NodeKind, Vec2};
 use base64::{engine::general_purpose::STANDARD, Engine};
+use desigma_doc::{Command, NodeKind, Vec2};
 
 pub fn paste(app: &mut App, text_event: Option<&str>) {
     paste_at(app, text_event, None);

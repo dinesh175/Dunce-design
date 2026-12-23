@@ -311,12 +311,27 @@ fn view(doc: &Document, id: NodeId, parent: Parent, depth: usize, o: &mut Out) {
         } else if al.item_spacing == 0.0 {
             args.push("spacing: 0".into());
         }
-        let name = if horizontal { "HStack" } else { "VStack" };
+        if let Some(cols) = al.grid_columns() {
+            let cell = alignment(["leading", "center", "trailing"][grid_pos(al.primary_align)], ["top", "center", "bottom"][grid_pos(al.counter_align)]);
+            args = vec![
+                format!(
+                    "columns: Array(repeating: GridItem(.flexible(), spacing: {}, alignment: {cell}), count: {cols})",
+                    dimension(doc, n, "itemSpacing", al.item_spacing)
+                ),
+                format!("spacing: {}", num(al.counter_spacing)),
+            ];
+        }
+        let name = match (al.columns.is_some(), horizontal) {
+            (true, _) => "LazyVGrid",
+            (_, true) => "HStack",
+            _ => "VStack",
+        };
         if al.wrap {
             head.push("// auto layout wraps: use a flow layout or LazyVGrid".into());
         }
         stack = Some(if args.is_empty() { format!("{name} {{") } else { format!("{} {{", call(name, &args)) });
         spacers = match al.primary_align {
+            _ if al.columns.is_some() => (false, false, false),
             LayoutAlign::Center => (true, false, true),
             LayoutAlign::End => (true, false, false),
             LayoutAlign::SpaceBetween => (false, true, false),
@@ -418,6 +433,14 @@ fn view(doc: &Document, id: NodeId, parent: Parent, depth: usize, o: &mut Out) {
     }
     for m in mods {
         o.line(depth + 1, m);
+    }
+}
+
+fn grid_pos(a: LayoutAlign) -> usize {
+    match a {
+        LayoutAlign::Center => 1,
+        LayoutAlign::End => 2,
+        _ => 0,
     }
 }
 

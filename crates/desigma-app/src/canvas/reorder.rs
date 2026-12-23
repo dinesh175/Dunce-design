@@ -21,6 +21,9 @@ pub fn insertion_at(doc: &Document, parent: NodeId, dragged: NodeId, page_pt: DV
     let horiz = al.direction == LayoutDirection::Horizontal;
     let world = doc.world_transform(parent);
     let p = world.invert()?.apply(page_pt);
+    if al.columns.is_some() {
+        return grid_insertion(doc, parent, dragged, v2(p.x, p.y));
+    }
     let main_of = |v: DV| if horiz { v.x } else { v.y };
 
     let others: Vec<NodeId> = pn.children.iter().copied().filter(|c| *c != dragged).collect();
@@ -58,6 +61,41 @@ pub fn insertion_at(doc: &Document, parent: NodeId, dragged: NodeId, page_pt: DV
     };
     let (a, b) = if horiz { (v2(at, cross_start), v2(at, cross_end)) } else { (v2(cross_start, at), v2(cross_end, at)) };
     Some(Insertion { parent, index, line: [world.apply(a), world.apply(b)] })
+}
+
+/// The slot in a grid flow: cells read left to right, then row by row. `p` is in parent space.
+fn grid_insertion(doc: &Document, parent: NodeId, dragged: NodeId, p: DV) -> Option<Insertion> {
+    let pn = doc.get(parent)?;
+    let al = pn.kind.frame_props()?.auto_layout?;
+    let cols = al.grid_columns()?;
+    let world = doc.world_transform(parent);
+    let others: Vec<NodeId> = pn.children.iter().copied().filter(|c| *c != dragged).collect();
+    // The laid-out cells, the dragged child's included, so the rows are the ones on screen.
+    let cells: Vec<(NodeId, desigma_doc::Rect)> = pn
+        .children
+        .iter()
+        .filter_map(|c| doc.get(*c).filter(|n| n.visible && !n.layout_child.absolute))
+        .map(|n| (n.id, aabb_of(&rect_corners(&desigma_doc::Rect::new(0.0, 0.0, n.size.x, n.size.y)).map(|q| n.transform.apply(q)))))
+        .collect();
+    let rows: Vec<&[(NodeId, desigma_doc::Rect)]> = cells.chunks(cols).collect();
+    let bottom = |r: &[(NodeId, desigma_doc::Rect)]| r.iter().map(|c| c.1.y + c.1.h).fold(f32::MIN, f32::max);
+    let gap = al.counter_spacing.max(0.0) / 2.0;
+    let ri = rows.iter().position(|r| p.y < bottom(r) + gap).unwrap_or(rows.len().saturating_sub(1));
+    let half = al.item_spacing.max(0.0) / 2.0;
+    let Some(row) = rows.get(ri) else {
+        let (x, y) = (al.padding[3], al.padding[0]);
+        return Some(Insertion { parent, index: others.len(), line: [world.apply(v2(x, y)), world.apply(v2(x, pn.size.y - al.padding[2]))] });
+    };
+    let top = row.iter().map(|c| c.1.y).fold(f32::MAX, f32::min);
+    let k = row.iter().filter(|(_, r)| r.x + r.w / 2.0 < p.x).count();
+    let at = row.get(k).map_or_else(|| row.last().map_or(0.0, |(_, r)| r.x + r.w + half), |(_, r)| r.x - half);
+    // The next cell that is not the dragged one, in reading order.
+    let next = cells[ri * cols + k..].iter().map(|c| c.0).find(|c| *c != dragged);
+    let index = match next {
+        Some(n) => others.iter().position(|c| *c == n)?,
+        None => cells.iter().rev().map(|c| c.0).find(|c| *c != dragged).and_then(|l| others.iter().position(|c| *c == l)).map_or(others.len(), |i| i + 1),
+    };
+    Some(Insertion { parent, index, line: [world.apply(v2(at, top)), world.apply(v2(at, bottom(row)))] })
 }
 
 #[cfg(test)]

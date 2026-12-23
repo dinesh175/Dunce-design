@@ -32,8 +32,9 @@ pub fn css_for(doc: &Document, node: NodeId) -> String {
 
     // display + size
     if own_al.is_some() {
-        push("display", "flex".into());
+        push("display", if own_al.is_some_and(|a| a.columns.is_some()) { "grid" } else { "flex" }.into());
     }
+    let in_grid = in_flow && parent_al.is_some_and(|a| a.columns.is_some());
     let row_parent = parent_al.map(|a| a.direction == LayoutDirection::Horizontal).unwrap_or(true);
     let hug_w = own_al.map(|a| if a.direction == LayoutDirection::Horizontal { a.primary_sizing } else { a.counter_sizing } == Sizing::Hug).unwrap_or(false);
     let hug_h = own_al.map(|a| if a.direction == LayoutDirection::Horizontal { a.counter_sizing } else { a.primary_sizing } == Sizing::Hug).unwrap_or(false);
@@ -44,7 +45,14 @@ pub fn css_for(doc: &Document, node: NodeId) -> String {
     let grows = in_flow && n.layout_child.grow > 0.0;
     let mut flex_done = false;
     let mut stretch = false;
-    for (is_w, fill) in [(true, fill_w), (false, fill_h)] {
+    if in_grid {
+        if fill_w || grows {
+            push("justify-self", "stretch".into());
+        }
+        stretch = fill_h;
+        flex_done = true; // no flex properties on grid items
+    }
+    for (is_w, fill) in [(true, fill_w), (false, fill_h)].into_iter().filter(|_| !in_grid) {
         let main = is_w == row_parent;
         if fill || (grows && main) {
             if main {
@@ -78,6 +86,23 @@ pub fn css_for(doc: &Document, node: NodeId) -> String {
         if t + r + b + l > 0.0 {
             push("padding", box_shorthand(t, r, b, l));
         }
+        let gap2 = |row: f32, col: f32| if (row - col).abs() < 1e-4 { format!("{}px", num(row)) } else { format!("{}px {}px", num(row), num(col)) };
+        if let Some(cols) = al.grid_columns() {
+            // equal columns, as the canvas lays them out
+            push("grid-template-columns", format!("repeat({cols}, {})", if hug_w { "1fr" } else { "minmax(0, 1fr)" }));
+            let place = |a: LayoutAlign| match a {
+                LayoutAlign::Center => "center",
+                LayoutAlign::End => "end",
+                _ => "start",
+            };
+            push("justify-items", place(al.primary_align).into());
+            push("align-items", place(al.counter_align).into());
+            if al.item_spacing > 0.0 || al.counter_spacing > 0.0 {
+                push("gap", gap2(al.counter_spacing, al.item_spacing));
+            }
+        }
+    }
+    if let Some(al) = own_al.filter(|a| a.columns.is_none()) {
         if al.direction == LayoutDirection::Vertical {
             push("flex-direction", "column".into());
         }
@@ -484,6 +509,35 @@ mod tests {
         assert_eq!(css_for(&d, id), "display: flex;\nwidth: 300px;\nheight: 80px;\npadding: 8px 16px;\njustify-content: space-between;\nalign-items: center;");
         let child = d.get(id).unwrap().children[0];
         assert_eq!(css_for(&d, child), "flex: 1 0 0;\nheight: 40px;\nbackground: #D9D9D9;");
+    }
+
+    #[test]
+    fn grid_layout_becomes_css_grid() {
+        let (mut d, id) = doc_with(|d, page| {
+            let f = d.alloc_id();
+            let mut fr = Node::frame(f, Rect::new(0.0, 0.0, 300.0, 80.0));
+            fr.fills.clear();
+            if let NodeKind::Frame(fp) = &mut fr.kind {
+                fp.auto_layout =
+                    Some(AutoLayout { columns: Some(3), item_spacing: 12.0, counter_spacing: 8.0, counter_sizing: Sizing::Hug, ..Default::default() });
+            }
+            let fr = d.insert(page, fr).unwrap();
+            let c = d.alloc_id();
+            let mut child = Node::rectangle(c, Rect::new(0.0, 0.0, 40.0, 40.0));
+            child.layout_child.horizontal = Sizing::Fill;
+            d.insert(fr, child).unwrap();
+        });
+        assert_eq!(
+            css_for(&d, id),
+            "display: grid;\nwidth: 300px;\ngrid-template-columns: repeat(3, minmax(0, 1fr));\njustify-items: start;\nalign-items: start;\ngap: 8px 12px;"
+        );
+        let child = d.get(id).unwrap().children[0];
+        assert_eq!(css_for(&d, child), "justify-self: stretch;\nheight: 40px;\nbackground: #D9D9D9;");
+        assert!(crate::tailwind::tailwind_for(&d, id).contains("grid grid-cols-3"));
+        assert!(crate::swiftui::swiftui_for(&d, id).contains("LazyVGrid("));
+        assert!(crate::compose::compose_for(&d, id).contains("maxItemsInEachRow = 3"));
+        d.get_mut(child).unwrap().layout_child.absolute = true;
+        assert!(css_for(&d, child).contains("position") || !css_for(&d, child).contains("justify-self"));
     }
 
     #[test]

@@ -277,6 +277,11 @@ impl Shell {
             Some(p @ ("motion-inspector" | "motion-easing" | "motion-library" | "motion-clip")) => crate::motion::inspector::preset(&mut app, p),
             Some(p @ ("dev-annotate" | "dev-compare")) => crate::dev::preset::panel(&mut app, p),
             Some(p @ ("ai-settings" | "ai-generate" | "ai-edit" | "ai-running")) => crate::aiimg::preset(&mut app, ctx, p),
+            Some("a11y") => app.toggle_a11y(),
+            Some("bulk-rename") => {
+                app.selection = app.selection.first().and_then(|id| app.doc.get(*id)).map_or(vec![], |n| n.children.clone());
+                app.begin_bulk_rename();
+            }
             Some("share") => app.open_share(),
             Some("collab") => crate::collab::preview(&mut app),
             Some(p @ ("updater" | "updater-banner")) => crate::updater::preset(&mut app, p),
@@ -373,6 +378,7 @@ impl Shell {
             || self.app.libs.open
             || self.app.ui.quick_insert.is_some()
             || self.app.ui.comp_dialog.is_some()
+            || self.app.ui.bulk_rename.is_some()
             || self.app.dialog.is_some()
             || self.app.history.save_modal.is_some()
             || self.app.dev.compare.is_some()
@@ -727,6 +733,7 @@ impl eframe::App for Shell {
             && self.app.ui.ctx_menu.is_none()
             && self.app.ui.quick_insert.is_none()
             && self.app.ui.comp_dialog.is_none()
+            && self.app.ui.bulk_rename.is_none()
             && !self.app.vars.open
             && !self.app.libs.open
             && self.app.history.save_modal.is_none()
@@ -1040,6 +1047,8 @@ impl Shell {
         crate::history::modal::show(&mut self.app, &ctx);
         crate::panels::comp_dialogs::quick_insert(&mut self.app, &ctx);
         crate::panels::comp_dialogs::canvas_pills(&mut self.app, &ctx);
+        crate::a11y::show(&mut self.app, &ctx);
+        crate::bulkname::show(&mut self.app, &ctx);
         crate::dev::compare::show(&mut self.app, &ctx);
         crate::libraries::show(&mut self.app, &ctx);
         crate::plugins::ui::show(&mut self.app, &ctx);

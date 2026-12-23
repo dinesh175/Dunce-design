@@ -7,11 +7,11 @@
 
 pub mod dialog;
 mod main_view;
+mod navigation;
 pub(crate) mod session;
 mod sidebar;
 pub mod thumb;
 pub mod time;
-mod navigation;
 
 pub use dialog::{Dialog, Intent};
 pub(crate) use session::doc_hash;
@@ -152,9 +152,11 @@ impl Home {
         self.snap = Snapshot { projects, files, trash: lib.list_trash() };
         self.dirty = false;
         let exists = |section: &Section| match section {
-            Section::Project(id, folder) => self.snap.projects.iter().any(|project| {
-                &project.id == id && folder.as_ref().is_none_or(|id| project.folders.iter().any(|folder| &folder.id == id))
-            }),
+            Section::Project(id, folder) => self
+                .snap
+                .projects
+                .iter()
+                .any(|project| &project.id == id && folder.as_ref().is_none_or(|id| project.folders.iter().any(|folder| &folder.id == id))),
             _ => true,
         };
         self.back.retain(&exists);
@@ -203,8 +205,7 @@ impl Home {
 
     pub(super) fn folders_title(&self) -> Option<String> {
         let Section::Project(project, Some(folder)) = &self.section else { return None };
-        self.snap.projects.iter().find(|entry| &entry.id == project)?
-            .folders.iter().find(|entry| &entry.id == folder).map(|entry| entry.name.clone())
+        self.snap.projects.iter().find(|entry| &entry.id == project)?.folders.iter().find(|entry| &entry.id == folder).map(|entry| entry.name.clone())
     }
 
     pub fn title(&self) -> String {
@@ -276,9 +277,7 @@ pub fn show(app: &mut App, ui: &mut Ui) {
     let profile = cfg!(feature = "design-app").then(|| app.author());
     sidebar::show(&mut h, ui, side, &mut acts, app.workspace.as_ref(), profile.as_deref());
     let organization = app.workspace.as_ref().map(|workspace| {
-        workspace.organizations().iter()
-            .find(|org| Some(org.id.as_str()) == workspace.active())
-            .map_or("Local workspace", |org| org.name.as_str())
+        workspace.organizations().iter().find(|org| Some(org.id.as_str()) == workspace.active()).map_or("Local workspace", |org| org.name.as_str())
     });
     main_view::show(&lib, &mut h, ui, main, &mut acts, organization);
     menus(&mut h, ui.ctx(), &mut acts);

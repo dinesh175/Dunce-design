@@ -5,7 +5,7 @@ use std::{collections::HashMap, fs, io::ErrorKind, path::Path};
 use serde::{Deserialize, Serialize};
 
 use super::model::{Access, Organization, OrganizationAccess, Principal, ResourceKind};
-use crate::{LibraryError, Result, write_atomic};
+use crate::{write_atomic, LibraryError, Result};
 
 const VERSION: u32 = 1;
 
@@ -24,10 +24,7 @@ struct SnapshotRef<'a> {
 impl OrganizationAccess {
     /// Load a trusted snapshot. Platform admins come from runtime configuration.
     /// A missing file initializes an empty catalog; unreadable data returns an error.
-    pub fn load(
-        path: &Path,
-        application_admins: impl IntoIterator<Item = String>,
-    ) -> Result<Self> {
+    pub fn load(path: &Path, application_admins: impl IntoIterator<Item = String>) -> Result<Self> {
         let mut policy = Self::new(application_admins);
         let bytes = match fs::read(path) {
             Ok(bytes) => bytes,
@@ -36,9 +33,7 @@ impl OrganizationAccess {
         };
         let snapshot: Snapshot = serde_json::from_slice(&bytes)?;
         if snapshot.version != VERSION {
-            return Err(LibraryError::Invalid(format!(
-                "unsupported access snapshot version: {}", snapshot.version
-            )));
+            return Err(LibraryError::Invalid(format!("unsupported access snapshot version: {}", snapshot.version)));
         }
         for org in snapshot.organizations.values() {
             validate(org)?;
@@ -72,9 +67,7 @@ fn validate(org: &Organization) -> Result<()> {
             match (ancestor.kind, &ancestor.parent) {
                 (ResourceKind::Project, None) => break,
                 (ResourceKind::Folder | ResourceKind::File, Some(parent)) => {
-                    ancestor = org.resources.get(parent)
-                        .filter(|parent| parent.kind != ResourceKind::File)
-                        .ok_or_else(invalid_hierarchy)?;
+                    ancestor = org.resources.get(parent).filter(|parent| parent.kind != ResourceKind::File).ok_or_else(invalid_hierarchy)?;
                 }
                 _ => return Err(invalid_hierarchy()),
             }
@@ -92,7 +85,7 @@ fn invalid_hierarchy() -> LibraryError {
 
 pub(super) mod grants {
     use super::{Access, HashMap, Principal};
-    use serde::{Deserialize, Deserializer, Serialize, Serializer, de::Error};
+    use serde::{de::Error, Deserialize, Deserializer, Serialize, Serializer};
 
     pub fn serialize<S: Serializer>(value: &HashMap<Principal, Access>, serializer: S) -> Result<S::Ok, S::Error> {
         value.iter().collect::<Vec<_>>().serialize(serializer)

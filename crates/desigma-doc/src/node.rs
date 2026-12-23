@@ -581,6 +581,20 @@ pub struct AutoLayout {
     pub counter_sizing: Sizing,
     pub stroke_included: bool,
     pub reverse_z: bool,
+    /// Grid flow: the number of equal-width columns. Children fill the cells row by row,
+    /// `item_spacing` is the gap between columns and `counter_spacing` the gap between rows.
+    /// `None` is an ordinary horizontal / vertical flow.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub columns: Option<u32>,
+}
+
+impl AutoLayout {
+    pub const MAX_COLUMNS: u32 = 100;
+
+    /// The column count of a grid flow, kept in a sane range.
+    pub fn grid_columns(&self) -> Option<usize> {
+        self.columns.map(|c| c.clamp(1, Self::MAX_COLUMNS) as usize)
+    }
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]

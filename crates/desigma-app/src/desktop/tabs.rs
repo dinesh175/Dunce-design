@@ -1,6 +1,9 @@
 //! Open library documents in the current workspace and their in-window view state.
 
-use crate::{app::{App, View}, theme};
+use crate::{
+    app::{App, View},
+    theme,
+};
 use desigma_doc::NodeId;
 use egui::{Rect, Sense, Stroke, Ui, UiBuilder, Vec2, WidgetInfo, WidgetType};
 
@@ -43,12 +46,7 @@ impl App {
         let Some(file) = &self.lib_file else { return };
         if let Some(tab) = self.desktop_tabs.documents.iter_mut().find(|tab| tab.id == file.id) {
             tab.name.clone_from(&file.name);
-            tab.view = Some(TabView {
-                page: self.page,
-                selection: self.selection.clone(),
-                viewport: self.view,
-                inspect: self.ui.dev_mode,
-            });
+            tab.view = Some(TabView { page: self.page, selection: self.selection.clone(), viewport: self.view, inspect: self.ui.dev_mode });
         }
     }
 
@@ -119,20 +117,28 @@ pub(crate) fn show(app: &mut App, ui: &mut Ui, rect: Rect) {
 }
 
 fn tab_background(ui: &Ui, rect: Rect, active: bool, hovered: bool) {
-    let color = if active { theme::BG_MENU } else if hovered { theme::BG_TERTIARY } else { theme::BG_SECONDARY };
+    let color = if active {
+        theme::BG_MENU
+    } else if hovered {
+        theme::BG_TERTIARY
+    } else {
+        theme::BG_SECONDARY
+    };
     let painter = ui.painter();
     painter.rect_filled(rect, theme::cr(theme::RADIUS_MEDIUM), color);
     if active {
-        painter.line_segment(
-            [rect.left_bottom() + Vec2::new(5.0, -1.0), rect.right_bottom() + Vec2::new(-5.0, -1.0)],
-            Stroke::new(2.0, theme::BORDER_SELECTED),
-        );
+        painter
+            .line_segment([rect.left_bottom() + Vec2::new(5.0, -1.0), rect.right_bottom() + Vec2::new(-5.0, -1.0)], Stroke::new(2.0, theme::BORDER_SELECTED));
     }
 }
 
 fn document_button(
-    ui: &mut Ui, tab: &Tab, name: &str, active: bool,
-    library: Option<&desigma_library::Library>, previews: &mut crate::home::thumb::Textures,
+    ui: &mut Ui,
+    tab: &Tab,
+    name: &str,
+    active: bool,
+    library: Option<&desigma_library::Library>,
+    previews: &mut crate::home::thumb::Textures,
 ) -> (bool, bool) {
     let (rect, _) = ui.allocate_exact_size(Vec2::new(128.0, 26.0), Sense::hover());
     let mut label_rect = rect;
@@ -146,9 +152,7 @@ fn document_button(
 
     let color = if active || hovered { theme::TEXT } else { theme::TEXT_SECONDARY };
     let text_rect = label_rect.shrink2(Vec2::new(8.0, 0.0));
-    ui.painter().with_clip_rect(text_rect).text(
-        text_rect.left_center(), egui::Align2::LEFT_CENTER, name, theme::font_body(), color,
-    );
+    ui.painter().with_clip_rect(text_rect).text(text_rect.left_center(), egui::Align2::LEFT_CENTER, name, theme::font_body(), color);
     let open = response.clicked();
     let mut closed = false;
     if active {
@@ -195,8 +199,7 @@ fn home_button(ui: &mut Ui, active: bool) -> bool {
     tab_background(ui, rect, active, response.hovered());
     let center = rect.center();
     let stroke = Stroke::new(1.4, if active || response.hovered() { theme::TEXT } else { theme::ICON_SECONDARY });
-    let outline = [(-7.0, -1.0), (0.0, -7.0), (7.0, -1.0), (7.0, 7.0), (2.5, 7.0),
-        (2.5, 2.0), (-2.5, 2.0), (-2.5, 7.0), (-7.0, 7.0), (-7.0, -1.0)];
+    let outline = [(-7.0, -1.0), (0.0, -7.0), (7.0, -1.0), (7.0, 7.0), (2.5, 7.0), (2.5, 2.0), (-2.5, 2.0), (-2.5, 7.0), (-7.0, 7.0), (-7.0, -1.0)];
     painter.add(egui::Shape::line(outline.into_iter().map(|(x, y)| center + Vec2::new(x, y)).collect(), stroke));
     response.on_hover_text("Home").clicked()
 }

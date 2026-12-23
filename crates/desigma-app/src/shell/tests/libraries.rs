@@ -506,7 +506,8 @@ fn a_main_component_placed_in_another_project_file_cannot_be_deleted() {
     // Back in the library file, with every local instance gone, the main is still in use.
     s.shell.app.open_library_file(&home_file);
     let main = s.by_name("Primary button");
-    let locals: Vec<_> = desigma_doc::instances_of(&s.app().doc, main).into_iter().filter(|i| desigma_doc::instance_root_of(&s.app().doc, *i) == Some(*i)).collect();
+    let locals: Vec<_> =
+        desigma_doc::instances_of(&s.app().doc, main).into_iter().filter(|i| desigma_doc::instance_root_of(&s.app().doc, *i) == Some(*i)).collect();
     s.shell.app.selection = locals;
     s.key(Key::Delete);
     assert!(desigma_doc::instances_of(&s.app().doc, main).is_empty());

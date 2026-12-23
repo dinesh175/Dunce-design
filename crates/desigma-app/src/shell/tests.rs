@@ -973,6 +973,7 @@ mod collab;
 mod extwatch;
 mod libraries;
 mod lint;
+mod parity;
 mod plugins;
 mod unsaved;
 mod updater;

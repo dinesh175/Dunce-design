@@ -137,9 +137,9 @@ Claude…	连接 Claude…
 # ---- Help
 Command palette	命令面板
 Keyboard shortcuts	键盘快捷键
-About desigma	关于 desigma
+About Inkframe	关于 Inkframe
 Check for updates…	检查更新…
-desigma on GitHub	GitHub 上的 desigma
+Source project (desigma) on GitHub	GitHub 上的源项目 desigma
 
 # ---- other menus (home screen, layers, variables, versions, comments)
 Rename	重命名
@@ -503,3 +503,29 @@ Original size	原始尺寸
 Enter variant values in order. Rename properties in the component set.	请按顺序输入变体值。如需重命名属性，请在组件集中操作。
 From this file	来自此文件
 Missing component	组件缺失
+Accessibility checker	无障碍检查
+Accessibility	无障碍
+Collapse layers	折叠图层
+Copy appearance	复制外观
+Paste appearance	粘贴外观
+Distribute horizontally	水平分布
+Distribute vertically	垂直分布
+Outlines	轮廓
+Paste over selection	粘贴到所选内容上方
+Paste to replace	粘贴并替换
+Pixel preview	像素预览
+Remove fill	移除填充
+Remove stroke	移除描边
+Swap fill and stroke	互换填充和描边
+Tidy up	整理
+Inkframe, a local-first design editor	Inkframe，本地优先的设计编辑器
+Rename layer	重命名图层
+Rename layers…	重命名图层…
+Check whole page	检查整个页面
+No issues found	未发现问题
+Fix	修复
+Columns	列
+Rename to	重命名为
+Start at	起始编号
+New name	新名称
+None of the selected layers can be renamed	所选图层均无法重命名

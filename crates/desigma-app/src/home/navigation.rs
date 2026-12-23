@@ -1,7 +1,10 @@
 //! Browser history and location controls.
 
 use super::{Act, Home, Section};
-use crate::{icons::{self, Icon}, theme, widgets};
+use crate::{
+    icons::{self, Icon},
+    theme, widgets,
+};
 use egui::{Pos2, Rect, Ui, Vec2};
 
 impl Home {
@@ -32,10 +35,11 @@ impl Home {
 }
 
 pub(super) fn controls(home: &Home, ui: &mut Ui, start: Pos2, actions: &mut Vec<Act>) {
-    for (index, (icon, enabled, label, act)) in [
-        (Icon::ChevronLeft, !home.back.is_empty(), "Back", Act::Back),
-        (Icon::ChevronRight, !home.forward.is_empty(), "Forward", Act::Forward),
-    ].into_iter().enumerate() {
+    for (index, (icon, enabled, label, act)) in
+        [(Icon::ChevronLeft, !home.back.is_empty(), "Back", Act::Back), (Icon::ChevronRight, !home.forward.is_empty(), "Forward", Act::Forward)]
+            .into_iter()
+            .enumerate()
+    {
         let rect = Rect::from_min_size(start + Vec2::new(index as f32 * 30.0, 0.0), Vec2::splat(28.0));
         if enabled {
             if widgets::icon_button(ui, rect, ("home-history", index), icon, false, label).clicked() {

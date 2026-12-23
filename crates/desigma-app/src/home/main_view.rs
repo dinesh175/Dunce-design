@@ -42,11 +42,7 @@ pub fn show(lib: &Library, h: &mut Home, ui: &mut Ui, rect: Rect, acts: &mut Vec
         p.with_clip_rect(label_rect).text(label_rect.left_center(), Align2::LEFT_CENTER, name, theme::font_title(), theme::TEXT);
     } else if cfg!(feature = "design-app") {
         let icon = if matches!(h.section, Section::Project(..)) { Icon::Folder } else { Icon::File };
-        let title = if !h.searching() {
-            h.folders_title().unwrap_or_else(|| h.title())
-        } else {
-            h.title()
-        };
+        let title = if !h.searching() { h.folders_title().unwrap_or_else(|| h.title()) } else { h.title() };
         icons::paint(&p, icon, origin + Vec2::new(14.0, 0.0), 24.0, theme::ICON_SECONDARY);
         let title_area = Rect::from_min_max(Pos2::new(origin.x + 36.0, head.top()), Pos2::new(head.right() - 390.0, head.bottom()));
         p.with_clip_rect(title_area).text(title_area.left_center(), Align2::LEFT_CENTER, title, theme::font_title(), theme::TEXT);

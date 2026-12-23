@@ -146,6 +146,22 @@ pub enum Action {
     MarkReadyForDev,
     MarkCompleted,
     ClearDevStatus,
+    /// View -> Accessibility checker.
+    A11yChecker,
+    /// View -> Outlines / Pixel preview.
+    ToggleOutlines,
+    TogglePixelPreview,
+    /// Closes every open group in the layers panel.
+    CollapseLayers,
+    PasteOver,
+    PasteReplace,
+    CopyAppearance,
+    PasteAppearance,
+    SwapFillStroke,
+    RemoveFill,
+    RemoveStroke,
+    TidyUp,
+    DistributeAxis(bool),
     /// Switches to a tool (also from the command palette).
     Tool(Tool),
 }
@@ -175,6 +191,7 @@ pub fn run(app: &mut App, ctx: &Context, a: Action) {
         Action::SelectSame(c) => app.select_matching(c),
         Action::Find => app.open_find(),
         Action::Delete => app.delete_selection(),
+        Action::RenameLayer if app.selection.len() > 1 => app.begin_bulk_rename(),
         Action::RenameLayer => super::layers::begin_rename(app),
         Action::Duplicate => app.duplicate_selection(),
         Action::Group => app.group_selection(false),
@@ -313,7 +330,7 @@ pub fn run(app: &mut App, ctx: &Context, a: Action) {
             app.ui.menu = Some(MenuKind::Palette);
             app.ui.menu_anchor = None;
         }
-        Action::About => app.show_toast("desigma, a Figma-compatible design editor", false),
+        Action::About => app.show_toast("Inkframe, a local-first design editor", false),
         Action::Plugins => app.open_plugins(),
         Action::BackToFiles => app.go_home(),
         Action::SaveToLibrary => app.begin_save_to_library(),
@@ -344,6 +361,24 @@ pub fn run(app: &mut App, ctx: &Context, a: Action) {
         Action::ClearDevStatus => {
             let sel = app.top_selection();
             app.dev_clear_status(&sel);
+        }
+        Action::A11yChecker => app.toggle_a11y(),
+        Action::ToggleOutlines => app.ui.outlines ^= true,
+        Action::TogglePixelPreview => {
+            app.ui.pixel_preview ^= true;
+            app.canvas.tiles.invalidate_all();
+        }
+        Action::CollapseLayers => app.layers.expanded.clear(),
+        Action::PasteOver => app.paste_selection_at_target(false),
+        Action::PasteReplace => app.paste_selection_at_target(true),
+        Action::CopyAppearance => crate::shell::shortcuts::properties(app, true),
+        Action::PasteAppearance => crate::shell::shortcuts::properties(app, false),
+        Action::SwapFillStroke => crate::shell::shortcuts::change_paints(app, Key::X, false),
+        Action::RemoveFill => crate::shell::shortcuts::change_paints(app, Key::Slash, true),
+        Action::RemoveStroke => crate::shell::shortcuts::change_paints(app, Key::Backslash, false),
+        Action::TidyUp => app.tidy_selection(),
+        Action::DistributeAxis(horizontal) => {
+            app.distribute_axis(Some(horizontal));
         }
         Action::Tool(t) => pick_tool(app, t),
     }
@@ -482,7 +517,12 @@ fn main_nodes(app: &App) -> Vec<Node> {
         leaf("Redo", "Ctrl+Shift+Z", Action::Redo).off(!app.hist.can_redo()).sep(),
         leaf("Copy", "Ctrl+C", Action::Copy).off(!has_sel),
         leaf("Paste", "Ctrl+V", Action::Paste).off(app.clip.is_none()),
+        leaf("Paste over selection", "Ctrl+Shift+V", Action::PasteOver).off(app.clip.is_none() || !has_sel),
+        leaf("Paste to replace", "Ctrl+Shift+R", Action::PasteReplace).off(app.clip.is_none() || !has_sel),
+        leaf("Copy appearance", "Ctrl+Alt+C", Action::CopyAppearance).off(!has_sel),
+        leaf("Paste appearance", "Ctrl+Alt+V", Action::PasteAppearance).off(app.ui.copied_appearance.is_none() || !has_sel),
         leaf("Duplicate", "Ctrl+D", Action::Duplicate).off(!has_sel),
+        leaf(if multi { "Rename layers…" } else { "Rename layer" }, "Ctrl+R", Action::RenameLayer).off(!has_sel),
         leaf("Delete", "Del", Action::Delete).off(!has_sel).sep(),
         leaf("Select all", "Ctrl+A", Action::SelectAll),
         leaf("Select inverse", "Ctrl+Shift+A", Action::SelectInverse),
@@ -502,6 +542,10 @@ fn main_nodes(app: &App) -> Vec<Node> {
         leaf("Snap to pixel grid", "Ctrl+Shift+'", Action::ToggleSnapPixel).on(!app.ui.no_pixel_snap),
         leaf("Layout guides", "Ctrl+Shift+4", Action::ToggleLayoutGrids).on(!app.ui.hide_layout_grids),
         leaf("Rulers", "Shift+R", Action::ToggleRulers).on(app.ui.rulers),
+        leaf("Outlines", "Ctrl+Shift+O", Action::ToggleOutlines).on(app.ui.outlines),
+        leaf("Pixel preview", "Ctrl+Shift+P", Action::TogglePixelPreview).on(app.ui.pixel_preview).sep(),
+        leaf("Accessibility checker", "", Action::A11yChecker).on(app.a11y.open).off(app.is_board()),
+        leaf("Collapse layers", "Alt+L", Action::CollapseLayers).sep(),
         leaf("Show/Hide UI", "Ctrl+\\", Action::ToggleSidebar).on(!app.ui.hide_ui),
     ];
     let object = vec![
@@ -518,6 +562,9 @@ fn main_nodes(app: &App) -> Vec<Node> {
         leaf("Bring forward", "Ctrl+]", Action::BringForward).off(!has_sel),
         leaf("Send backward", "Ctrl+[", Action::SendBackward).off(!has_sel),
         leaf("Send to back", "Ctrl+Shift+[", Action::SendToBack).off(!has_sel).sep(),
+        leaf("Swap fill and stroke", "Shift+X", Action::SwapFillStroke).off(!has_sel),
+        leaf("Remove fill", "Alt+/", Action::RemoveFill).off(!has_sel),
+        leaf("Remove stroke", "Shift+\\", Action::RemoveStroke).off(!has_sel).sep(),
         leaf("Generate image…", "", Action::AiGenerate),
         leaf("Edit image with AI…", "", Action::AiEdit).off(app.ai_editable().is_none()),
     ];
@@ -539,7 +586,10 @@ fn main_nodes(app: &App) -> Vec<Node> {
             leaf("Align top", "Alt+W", Action::Align(Align::Top)).off(!has_sel),
             leaf("Align vertical centers", "Alt+V", Action::Align(Align::VCenter)).off(!has_sel),
             leaf("Align bottom", "Alt+S", Action::Align(Align::Bottom)).off(!has_sel).sep(),
+            leaf("Distribute horizontally", "Alt+Shift+H", Action::DistributeAxis(true)).off(!multi),
+            leaf("Distribute vertically", "Alt+Shift+V", Action::DistributeAxis(false)).off(!multi),
             leaf("Distribute spacing", "", Action::Distribute).off(!multi),
+            leaf("Tidy up", "Ctrl+Alt+Shift+T", Action::TidyUp).off(!multi),
         ],
     )];
     let editing = app.canvas.vedit.is_some();
@@ -565,10 +615,10 @@ fn main_nodes(app: &App) -> Vec<Node> {
     let help = vec![
         leaf("Command palette", "Ctrl+K", Action::OpenPalette),
         leaf("Keyboard shortcuts", "", Action::Shortcuts).sep(),
-        leaf("About desigma", "", Action::AboutDesigma),
+        leaf("About Inkframe", "", Action::AboutDesigma),
         leaf(&format!("Version {}", crate::VERSION), "", Action::About).off(true),
         leaf("Check for updates…", "", Action::CheckForUpdates),
-        leaf("desigma on GitHub", "", Action::OpenGithub),
+        leaf("Source project (desigma) on GitHub", "", Action::OpenGithub),
     ];
     vec![
         leaf("Back to files", "", Action::BackToFiles).sep(),

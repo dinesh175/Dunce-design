@@ -331,6 +331,14 @@ fn sizing_name(s: Sizing) -> &'static str {
     }
 }
 
+fn layout_mode(d: LayoutDirection) -> &'static str {
+    if d == LayoutDirection::Horizontal {
+        "HORIZONTAL"
+    } else {
+        "VERTICAL"
+    }
+}
+
 fn frame_fields(m: &mut Map<String, Value>, f: &FrameProps) {
     m.insert("clipsContent".into(), f.clips_content.into());
     if !f.grids.is_empty() {
@@ -340,7 +348,14 @@ fn frame_fields(m: &mut Map<String, Value>, f: &FrameProps) {
         m.insert("layoutMode".into(), "NONE".into());
         return;
     };
-    m.insert("layoutMode".into(), if al.direction == LayoutDirection::Horizontal { "HORIZONTAL" } else { "VERTICAL" }.into());
+    if let Some(cols) = al.grid_columns() {
+        m.insert("layoutMode".into(), "GRID".into());
+        m.insert("gridColumnCount".into(), cols.into());
+        m.insert("gridColumnGap".into(), n(al.item_spacing));
+        m.insert("gridRowGap".into(), n(al.counter_spacing));
+    } else {
+        m.insert("layoutMode".into(), layout_mode(al.direction).into());
+    }
     m.insert("layoutWrap".into(), if al.wrap { "WRAP" } else { "NO_WRAP" }.into());
     m.insert("itemSpacing".into(), n(al.item_spacing));
     m.insert("counterAxisSpacing".into(), n(al.counter_spacing));

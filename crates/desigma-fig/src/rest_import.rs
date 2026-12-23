@@ -1641,8 +1641,10 @@ fn frame_props(v: &Value) -> FrameProps {
     let dir = match fstr(v, "layoutMode") {
         Some("HORIZONTAL") => Some(LayoutDirection::Horizontal),
         Some("VERTICAL") => Some(LayoutDirection::Vertical),
+        Some("GRID") => Some(LayoutDirection::Horizontal),
         _ => None,
     };
+    let grid = fstr(v, "layoutMode") == Some("GRID");
     let auto_layout = dir.map(|direction| {
         let align = |s: Option<&str>| match s {
             Some("CENTER") => LayoutAlign::Center,
@@ -1653,11 +1655,12 @@ fn frame_props(v: &Value) -> FrameProps {
         };
         let sizing = |s: Option<&str>| if s == Some("AUTO") { Sizing::Hug } else { Sizing::Fixed };
         let p = |k: &str| fnum(v, k).unwrap_or(0.0);
+        let gap = |grid_key: &str, key: &str| fnum(v, grid_key).filter(|_| grid).unwrap_or_else(|| p(key));
         AutoLayout {
             direction,
-            wrap: fstr(v, "layoutWrap") == Some("WRAP"),
-            item_spacing: p("itemSpacing"),
-            counter_spacing: p("counterAxisSpacing"),
+            wrap: !grid && fstr(v, "layoutWrap") == Some("WRAP"),
+            item_spacing: gap("gridColumnGap", "itemSpacing"),
+            counter_spacing: gap("gridRowGap", "counterAxisSpacing"),
             padding: [p("paddingTop"), p("paddingRight"), p("paddingBottom"), p("paddingLeft")],
             primary_align: align(fstr(v, "primaryAxisAlignItems")),
             counter_align: align(fstr(v, "counterAxisAlignItems")),
@@ -1665,6 +1668,7 @@ fn frame_props(v: &Value) -> FrameProps {
             counter_sizing: sizing(fstr(v, "counterAxisSizingMode")),
             stroke_included: fbool(v, "strokesIncludedInLayout").unwrap_or(false),
             reverse_z: fbool(v, "itemReverseZIndex").unwrap_or(false),
+            columns: grid.then(|| fnum(v, "gridColumnCount").map_or(1, |c| c.clamp(1.0, AutoLayout::MAX_COLUMNS as f32) as u32)),
         }
     });
     FrameProps { clips_content: fbool(v, "clipsContent").unwrap_or(false), auto_layout, grids: farr(v, "layoutGrids").iter().filter_map(parse_grid).collect() }

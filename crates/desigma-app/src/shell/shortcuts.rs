@@ -61,7 +61,7 @@ fn editable(app: &App) -> Vec<NodeId> {
 fn digit(k: Key) -> Option<u8> {
     [Key::Num0, Key::Num1, Key::Num2, Key::Num3, Key::Num4, Key::Num5, Key::Num6, Key::Num7, Key::Num8, Key::Num9].iter().position(|v| *v == k).map(|v| v as u8)
 }
-fn change_paints(app: &mut App, key: Key, alt: bool) {
+pub(crate) fn change_paints(app: &mut App, key: Key, alt: bool) {
     let ids = editable(app);
     app.edit_nodes(&ids, |n| {
         let fill = match &mut n.kind {
@@ -86,7 +86,7 @@ fn change_paints(app: &mut App, key: Key, alt: bool) {
         }
     });
 }
-fn properties(app: &mut App, copy: bool) {
+pub(crate) fn properties(app: &mut App, copy: bool) {
     if copy {
         if let Some(n) = app.selection.first().and_then(|id| app.doc.get(*id)) {
             app.ui.copied_appearance = Some(Box::new(n.clone()));
@@ -176,6 +176,7 @@ pub(super) fn design_key(app: &mut App, ctx: &Context, key: Key, m: Modifiers) -
             app.canvas.tiles.invalidate_all();
             return true;
         }
+        (false, true, false, L) => Action::CollapseLayers,
         (false, false, true, G) => Action::ToggleLayoutGrids,
         (false, false, true, Num1 | Exclamationmark) => Action::FitAll,
         (false, false, true, Num2) => Action::FitSelection,

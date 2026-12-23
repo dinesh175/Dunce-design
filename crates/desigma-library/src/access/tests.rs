@@ -26,25 +26,14 @@ fn limited_folders_stop_inheritance_and_team_removal_revokes_access() {
 #[test]
 fn organizations_cannot_inherit_each_others_projects_or_grants() {
     let mut policy = OrganizationAccess::new(["platform".into()]);
-    assert_eq!(
-        policy.create_organization("member", "one".into(), "member".into()),
-        Err(AccessError::Forbidden)
-    );
+    assert_eq!(policy.create_organization("member", "one".into(), "member".into()), Err(AccessError::Forbidden));
     policy.create_organization("platform", "one".into(), "admin-one".into()).unwrap();
     policy.create_organization("platform", "two".into(), "admin-two".into()).unwrap();
     policy.create_resource("admin-one", "one", "project".into(), ResourceKind::Project, None).unwrap();
-    assert_eq!(
-        policy.create_resource("admin-two", "two", "file".into(), ResourceKind::File, Some("project")),
-        Err(AccessError::InvalidHierarchy)
-    );
-    assert_eq!(
-        policy.create_resource("admin-one", "two", "project".into(), ResourceKind::Project, None),
-        Err(AccessError::Forbidden)
-    );
+    assert_eq!(policy.create_resource("admin-two", "two", "file".into(), ResourceKind::File, Some("project")), Err(AccessError::InvalidHierarchy));
+    assert_eq!(policy.create_resource("admin-one", "two", "project".into(), ResourceKind::Project, None), Err(AccessError::Forbidden));
     policy.create_resource("admin-two", "two", "project".into(), ResourceKind::Project, None).unwrap();
-    policy.set_grant(
-        "admin-one", "one", "project", Principal::Account("guest".into()), Some(Access::Edit),
-    ).unwrap();
+    policy.set_grant("admin-one", "one", "project", Principal::Account("guest".into()), Some(Access::Edit)).unwrap();
     assert_eq!(policy.effective_access("guest", "one", "project"), Some(Access::Edit));
     assert_eq!(policy.effective_access("guest", "two", "project"), None);
 }
@@ -57,21 +46,14 @@ fn access_snapshot_preserves_grants_and_uses_runtime_platform_admins() {
     policy.create_organization("old-admin", "org".into(), "org-admin".into()).unwrap();
     policy.create_team("org-admin", "org", "design".into(), "lead".into()).unwrap();
     policy.create_resource("org-admin", "org", "project".into(), ResourceKind::Project, None).unwrap();
-    policy.set_grant(
-        "org-admin", "org", "project", Principal::Team("design".into()), Some(Access::Edit),
-    ).unwrap();
-    policy.set_grant(
-        "org-admin", "org", "project", Principal::Account("guest".into()), Some(Access::View),
-    ).unwrap();
+    policy.set_grant("org-admin", "org", "project", Principal::Team("design".into()), Some(Access::Edit)).unwrap();
+    policy.set_grant("org-admin", "org", "project", Principal::Account("guest".into()), Some(Access::View)).unwrap();
     policy.save(&path).unwrap();
     let mut loaded = OrganizationAccess::load(&path, ["new-admin".into()]).unwrap();
     std::fs::remove_dir_all(&dir).unwrap();
 
     assert_eq!(loaded.effective_access("lead", "org", "project"), Some(Access::Edit));
     assert_eq!(loaded.effective_access("guest", "org", "project"), Some(Access::View));
-    assert_eq!(
-        loaded.create_organization("old-admin", "other".into(), "owner".into()),
-        Err(AccessError::Forbidden)
-    );
+    assert_eq!(loaded.create_organization("old-admin", "other".into(), "owner".into()), Err(AccessError::Forbidden));
     loaded.create_organization("new-admin", "other".into(), "owner".into()).unwrap();
 }

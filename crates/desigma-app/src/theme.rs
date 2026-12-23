@@ -82,7 +82,8 @@ pub const ELEVATION_400_SHADOW: Color32 = rgba(0x000000, 0x59);
 pub const ELEVATION_400_RING: Color32 = rgba(0xFFFFFF, 0x16);
 pub const ELEVATION_400_TOP: Color32 = rgba(0xFFFFFF, 0x0A);
 pub const INNER_HIGHLIGHT: Color32 = rgba(0xFFFFFF, 0x14);
-pub const LOGO_GRADIENT_A: Color32 = rgb(0x0C8CE9);
+pub const LOGO_GRADIENT_A: Color32 = rgb(0x1F8A7D);
+pub const LOGO_ACCENT: Color32 = rgb(0xFFD08A);
 pub const CHECKER_A: Color32 = rgb(0xFFFFFF);
 pub const CHECKER_B: Color32 = rgb(0xCCCCCC);
 
@@ -509,7 +510,7 @@ pub const PRESENT_MAX_SCALE: f32 = 4.0;
 // ---------------------------------------------------------------- app defaults
 pub const DEFAULT_WINDOW: (f32, f32) = (1600.0, 1088.0);
 pub const MIN_WINDOW: (f32, f32) = (900.0, 600.0);
-pub const APP_TITLE: &str = if cfg!(feature = "design-app") { "Design App" } else { "desigma" };
+pub const APP_TITLE: &str = if cfg!(feature = "design-app") { "Design App" } else { "Inkframe" };
 
 /// Display title for the window, tab strip and About: `DESIGMA_APP_TITLE` when it is
 /// set to a sane value, [`APP_TITLE`] otherwise. The persistence identity (the

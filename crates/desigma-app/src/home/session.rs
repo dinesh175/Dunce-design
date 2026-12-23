@@ -98,15 +98,13 @@ impl App {
         self.flush_autosave();
         self.end_collab();
         self.canvas.reset_interaction();
-        let previous = if cfg!(feature = "design-app") {
-            self.home.take().or_else(|| self.parked_home.take())
-        } else {
-            None
-        };
+        let previous = if cfg!(feature = "design-app") { self.home.take().or_else(|| self.parked_home.take()) } else { None };
         let has_previous = previous.is_some();
         let mut home = previous.unwrap_or_default();
         if self.workspace.is_some() && !has_previous {
-            home.section = self.lib_file.as_ref()
+            home.section = self
+                .lib_file
+                .as_ref()
                 .and_then(|file| lib.file(&file.id).ok())
                 .map_or(Section::Projects, |entry| Section::Project(entry.project, entry.folder));
         }

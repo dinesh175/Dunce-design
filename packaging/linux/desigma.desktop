@@ -1,12 +1,12 @@
 [Desktop Entry]
 Type=Application
-Name=desigma
+Name=Inkframe
 GenericName=Design editor
-Comment=Free, open-source Figma-style design editor
+Comment=Local-first interface design editor
 Exec=desigma %U
 Icon=desigma
 Terminal=false
 Categories=Graphics;VectorGraphics;Design;
 MimeType=application/x-desigma;application/x-figma-design;x-scheme-handler/desigma;
 Keywords=design;vector;figma;prototype;
-StartupWMClass=desigma
+StartupWMClass=Inkframe

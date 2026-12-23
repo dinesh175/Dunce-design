@@ -189,6 +189,7 @@ impl App {
             ("Shift+G", "Layout guides"),
             ("Shift+'", "Pixel grid"),
             ("Alt+1", "Layers"),
+            ("Alt+L", "Collapse layers"),
             ("Alt+2", "Assets"),
             ("Alt+3", "Team library"),
             ("Alt+8", "Design"),
@@ -248,7 +249,7 @@ impl App {
             ("Ctrl+Shift+V", "Paste over selection"),
             ("Ctrl+Z / Ctrl+Shift+Z", "Undo / redo"),
             ("Ctrl+D", "Duplicate"),
-            ("Ctrl+R or F2", "Rename layer"),
+            ("Ctrl+R or F2", "Rename layer (several: bulk rename)"),
             ("Ctrl+Shift+E", "Export"),
             ("Ctrl+F", "Find"),
             ("Ctrl+Shift+C", "Copy as PNG"),
@@ -296,12 +297,8 @@ impl App {
     pub fn show_about(&mut self) {
         let mut lines = vec![
             (
-                // A renamed build still says where it comes from.
-                if crate::theme::display_title() == crate::theme::APP_TITLE {
-                    "desigma is a free, open-source design editor written in Rust.".to_string()
-                } else {
-                    format!("{} is based on desigma, a free, open-source design editor written in Rust.", crate::theme::display_title())
-                },
+                // The fork says where it comes from.
+                format!("{} is based on desigma, a free, open-source design editor written in Rust.", crate::theme::display_title()),
                 String::new(),
             ),
             (

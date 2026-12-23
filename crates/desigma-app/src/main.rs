@@ -2,10 +2,12 @@
 // console programs. Tests keep the console too, so `cargo test --release` can still print.
 #![cfg_attr(all(windows, not(debug_assertions), not(test)), windows_subsystem = "windows")]
 
+mod a11y;
 mod aiimg;
 mod app;
 mod board;
 mod bridge;
+mod bulkname;
 mod canvas;
 mod cli;
 mod clipboard;
@@ -15,6 +17,7 @@ mod comp_ops;
 mod crash;
 mod decks;
 mod demo;
+mod desktop;
 mod dev;
 mod edit;
 mod extwatch;
@@ -22,8 +25,6 @@ mod find;
 mod fonts;
 mod history;
 mod home;
-mod desktop;
-mod workspace;
 mod i18n;
 mod icons;
 mod instance;
@@ -57,6 +58,7 @@ mod vecfixture;
 mod vecops;
 mod video;
 mod widgets;
+mod workspace;
 
 use std::sync::atomic::Ordering;
 

@@ -700,15 +700,17 @@ pub fn paint(p: &Painter, icon: Icon, center: Pos2, size: f32, col: Color32) {
     }
 }
 
-/// The brand mark (hand-drawn, ours): a rounded square with a white "d".
+/// The Inkframe mark (ours, same geometry as `assets/icon`): an ink drop between two frame corners.
 fn paint_logo(p: &Painter, center: Pos2, size: f32) {
     let k = size / 16.0;
     let o = Pos2::new(center.x - size / 2.0, center.y - size / 2.0);
     let pt = |x: f32, y: f32| Pos2::new(o.x + x * k, o.y + y * k);
-    p.rect_filled(Rect::from_min_size(pt(1.0, 1.0), Vec2::new(14.0 * k, 14.0 * k)), 4.0 * k, theme::LOGO_GRADIENT_A);
-    p.circle_filled(pt(6.5, 9.5), 3.2 * k, Color32::WHITE);
-    p.rect_filled(Rect::from_min_size(pt(8.9, 3.5), Vec2::new(1.8 * k, 9.2 * k)), 0.9 * k, Color32::WHITE);
-    p.circle_filled(pt(6.5, 9.5), 1.4 * k, theme::LOGO_GRADIENT_A);
+    p.rect_filled(Rect::from_min_size(pt(1.0, 1.0), Vec2::splat(14.0 * k)), 3.0 * k, theme::LOGO_GRADIENT_A);
+    let line = egui::Stroke::new(1.1 * k, theme::LOGO_ACCENT);
+    p.line(vec![pt(3.4, 6.2), pt(3.4, 3.4), pt(6.2, 3.4)], line);
+    p.line(vec![pt(12.6, 9.8), pt(12.6, 12.6), pt(9.8, 12.6)], line);
+    p.circle_filled(pt(8.0, 9.0), 2.5 * k, Color32::WHITE);
+    p.add(egui::Shape::convex_polygon(vec![pt(8.0, 4.3), pt(10.24, 7.9), pt(5.76, 7.9)], Color32::WHITE, egui::Stroke::NONE));
 }
 
 #[cfg(test)]

@@ -1195,7 +1195,7 @@ fn selection_ui(app: &mut App, ui: &mut Ui, pane: &mut Pane, sel: &[NodeId]) {
             sublabel(ui, pane, "Flow");
             let cur = match al {
                 None => 0,
-                Some(a) if a.wrap => 3,
+                Some(a) if a.columns.is_some() => 3,
                 Some(a) if a.direction == LayoutDirection::Vertical => 1,
                 Some(_) => 2,
             };
@@ -1205,11 +1205,11 @@ fn selection_ui(app: &mut App, ui: &mut Ui, pane: &mut Pane, sel: &[NodeId]) {
             }
             if let Some(i) = segmented(ui, pane, theme::SECTION_CONTENT_X, "flow", &flows, Some(cur)) {
                 if i != cur {
-                    app.set_flow(i);
+                    app.set_flow(if i == 3 { 4 } else { i });
                 }
             }
             // Wrap: horizontal auto layout continues on new rows.
-            if let Some(a) = al.filter(|a| a.direction == LayoutDirection::Horizontal) {
+            if let Some(a) = al.filter(|a| a.direction == LayoutDirection::Horizontal && a.columns.is_none()) {
                 let w = pane.rect(theme::SECTION_TRAILING_X, 0.0, theme::PANEL_ACTION_BUTTON, theme::PANEL_ACTION_BUTTON);
                 widgets::record(ui, "flow-wrap", w);
                 if widgets::icon_button(ui, w, "flow-wrap", Icon::WrapToggle, a.wrap, "Wrap").clicked() {
@@ -1850,6 +1850,22 @@ fn spacing_ui(app: &mut App, ui: &mut Ui, pane: &mut Pane, items: &[NodeId], con
 }
 
 fn auto_layout_ui(app: &mut App, ui: &mut Ui, pane: &mut Pane, sel: &[NodeId], a: AutoLayout) {
+    if let Some(cols) = a.grid_columns() {
+        sublabel(ui, pane, "Columns");
+        let r = pane.col(0, 0.0);
+        widgets::record(ui, "al-columns", r);
+        if let Some(v) = field::num_field(ui, r, "al-columns", Prefix::Icon(Icon::Wrap), Some(cols as f32), "") {
+            update_al(app, sel, |al| al.columns = Some(v.round().clamp(1.0, AutoLayout::MAX_COLUMNS as f32) as u32));
+        }
+        // How many rows the children take now.
+        let kids =
+            app.doc.get(sel[0]).map_or(0, |n| n.children.iter().filter(|c| app.doc.get(**c).is_some_and(|k| k.visible && !k.layout_child.absolute)).count());
+        let rows = kids.div_ceil(cols);
+        let t = pane.col(1, 0.0);
+        let label = if rows == 1 { "1 row".to_string() } else { format!("{rows} rows") };
+        ui.painter().text(Pos2::new(t.left() + 8.0, t.center().y), Align2::LEFT_CENTER, label, theme::font_body(), theme::TEXT_SECONDARY);
+        row_end(pane);
+    }
     // Alignment (3x3 grid, left column) next to Gap (right column), as in Figma.
     let al_r = pane.col(0, 0.0);
     let grid = Rect::from_min_size(al_r.min, Vec2::new(al_r.width(), 3.0 * 20.0 + 4.0));
@@ -1922,7 +1938,8 @@ fn auto_layout_ui(app: &mut App, ui: &mut Ui, pane: &mut Pane, sel: &[NodeId], a
         update_al(app, sel, |al| al.item_spacing = v);
     }
     widgets::record(ui, "al-gap-menu", menu_r);
-    let opts = vec![format!("{}", fmt_num(a.item_spacing)), "Auto".to_string()];
+    let mut opts = vec![format!("{}", fmt_num(a.item_spacing)), "Auto".to_string()];
+    opts.truncate(if a.columns.is_some() { 1 } else { 2 }); // cells are never spaced apart by themselves
     if let Some(i) = crate::widgets::menu::dropdown_icon(ui, menu_r.shrink2(Vec2::new(2.0, 2.0)), "al-gap-menu", Icon::ChevronDown, &opts) {
         update_al(app, sel, |al| {
             al.primary_align = if i == 1 {
@@ -1935,7 +1952,7 @@ fn auto_layout_ui(app: &mut App, ui: &mut Ui, pane: &mut Pane, sel: &[NodeId], a
         });
     }
     // Wrap: the gap between rows sits under the column gap.
-    if a.wrap {
+    if a.wrap || a.columns.is_some() {
         let rg = gap_col.translate(Vec2::new(0.0, theme::FIELD_HEIGHT + 8.0));
         widgets::record(ui, "al-row-gap", rg);
         if let Some(v) = field::num_field(ui, rg, "al-row-gap", Prefix::Icon(Icon::PaddingV), Some(a.counter_spacing), "") {
@@ -2686,8 +2703,12 @@ mod tests {
         let mut d = Document::new("t");
         let page = d.add_page("P");
         let id = d.alloc_id();
-        let mut t =
-            Node::text(id, desigma_doc::Rect::new(0.0, 0.0, 120.0, 20.0), "one two three four five six seven eight nine ten eleven twelve", TextStyle::default());
+        let mut t = Node::text(
+            id,
+            desigma_doc::Rect::new(0.0, 0.0, 120.0, 20.0),
+            "one two three four five six seven eight nine ten eleven twelve",
+            TextStyle::default(),
+        );
         if let NodeKind::Text(p) = &mut t.kind {
             p.auto_resize = TextAutoResize::None;
         }

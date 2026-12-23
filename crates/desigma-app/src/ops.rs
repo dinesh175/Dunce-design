@@ -785,7 +785,19 @@ impl App {
                     counter_sizing: Sizing::Hug,
                     ..Default::default()
                 });
+                let was_grid = al.columns.take();
                 match flow {
+                    4 => {
+                        al.direction = LayoutDirection::Horizontal;
+                        al.wrap = false;
+                        al.columns = Some(was_grid.unwrap_or(2));
+                        if was_grid.is_none() {
+                            al.counter_spacing = al.item_spacing;
+                        }
+                        if al.primary_align == LayoutAlign::SpaceBetween {
+                            al.primary_align = LayoutAlign::Start;
+                        }
+                    }
                     1 => {
                         al.direction = LayoutDirection::Vertical;
                         al.wrap = false;

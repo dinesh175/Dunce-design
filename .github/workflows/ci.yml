@@ -4,6 +4,8 @@ on:
   push:
     branches: [main]
   pull_request:
+  # Run by hand to test Windows and macOS too (their minutes cost more on private repositories).
+  workflow_dispatch:
 
 concurrency:
   group: ci-${{ github.ref }}
@@ -21,7 +23,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-15]
+        os: ${{ fromJSON(github.event_name == 'workflow_dispatch' && '["ubuntu-latest", "windows-latest", "macos-15"]' || '["ubuntu-latest"]') }}
     steps:
       - uses: actions/checkout@v4
 

@@ -18,10 +18,10 @@
 //! (version history). Each adds `impl Library` blocks in its own file.
 
 pub mod access;
-pub mod workspace;
 mod publish;
 mod store;
 mod versions;
+pub mod workspace;
 
 pub use publish::*;
 pub use store::*;

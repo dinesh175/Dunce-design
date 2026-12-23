@@ -307,7 +307,25 @@ fn classes(doc: &Document, n: &Node, parent: Parent) -> Vec<String> {
     if rot != 0.0 {
         c.push(format!("rotate-[{}deg]", num2(rot)));
     }
-    if let Some(al) = own_al {
+    if let Some((al, cols)) = own_al.and_then(|a| Some((a, a.grid_columns()?))) {
+        c.push("grid".into());
+        c.push(if cols <= 12 { format!("grid-cols-{cols}") } else { format!("grid-cols-[repeat({cols},minmax(0,1fr))]") });
+        for (prefix, a) in [("justify-items", al.primary_align), ("items", al.counter_align)] {
+            let v = match a {
+                LayoutAlign::Center => "center",
+                LayoutAlign::End => "end",
+                _ => "start",
+            };
+            c.push(format!("{prefix}-{v}"));
+        }
+        if al.item_spacing > 0.0 {
+            c.push(spaced("gap-x", al.item_spacing, bound(doc, n, "itemSpacing")));
+        }
+        if al.counter_spacing > 0.0 {
+            c.push(spaced("gap-y", al.counter_spacing, bound(doc, n, "counterAxisSpacing")));
+        }
+        c.extend(pad_classes(doc, n, &al));
+    } else if let Some(al) = own_al {
         c.push("flex".into());
         if al.direction == LayoutDirection::Vertical {
             c.push("flex-col".into());
@@ -334,8 +352,10 @@ fn classes(doc: &Document, n: &Node, parent: Parent) -> Vec<String> {
     }
     // size
     let main_fill = |is_w: bool| sz.in_flow && (is_w == sz.row_parent);
+    let in_grid = sz.in_flow && parent.al.is_some_and(|a| a.columns.is_some());
     for (is_w, d) in [(true, sz.w), (false, sz.h)] {
         match d {
+            Dim::Fill if in_grid => c.push(if is_w { "justify-self-stretch" } else { "self-stretch" }.into()),
             Dim::Fill if main_fill(is_w) => {
                 if !c.contains(&"flex-1".to_string()) {
                     c.push("flex-1".into());
@@ -351,7 +371,7 @@ fn classes(doc: &Document, n: &Node, parent: Parent) -> Vec<String> {
     if let Some(h) = size_class("h", sz.h, bound(doc, n, "height")) {
         c.push(h);
     }
-    if sz.in_flow && !c.contains(&"flex-1".to_string()) && (matches!(sz.w, Dim::Fixed(_)) || matches!(sz.h, Dim::Fixed(_))) {
+    if sz.in_flow && !in_grid && !c.contains(&"flex-1".to_string()) && (matches!(sz.w, Dim::Fixed(_)) || matches!(sz.h, Dim::Fixed(_))) {
         c.push("shrink-0".into());
     }
     // fills

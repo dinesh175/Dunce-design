@@ -1,10 +1,14 @@
 //! Local organization catalog. Each organization owns a separate projects library.
 
-use std::{fs, io::ErrorKind, path::{Path, PathBuf}};
+use std::{
+    fs,
+    io::ErrorKind,
+    path::{Path, PathBuf},
+};
 
 use serde::{Deserialize, Serialize};
 
-use crate::{Library, LibraryError, Result, new_id, write_atomic};
+use crate::{new_id, write_atomic, Library, LibraryError, Result};
 
 #[derive(Clone, Serialize, Deserialize)]
 pub struct Organization {
@@ -31,9 +35,9 @@ impl Workspace {
             Err(error) => return Err(error.into()),
         };
         let mut ids = std::collections::HashSet::new();
-        if catalog.organizations.iter().any(|org| {
-            org.id.is_empty() || !org.id.bytes().all(|c| c.is_ascii_hexdigit()) || !ids.insert(org.id.as_str())
-        }) || catalog.active.as_deref().is_some_and(|id| !ids.contains(id)) {
+        if catalog.organizations.iter().any(|org| org.id.is_empty() || !org.id.bytes().all(|c| c.is_ascii_hexdigit()) || !ids.insert(org.id.as_str()))
+            || catalog.active.as_deref().is_some_and(|id| !ids.contains(id))
+        {
             return Err(LibraryError::Invalid("Invalid organization catalog".into()));
         }
         Ok(Self { local_root, catalog })

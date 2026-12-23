@@ -6,7 +6,9 @@
 
 use crate::edit::Edit;
 use crate::util::{aabb_of, rect_corners, v2};
-use desigma_doc::{resolve_node, AutoLayout, Constraint, Document, LayoutAlign, LayoutDirection, NodeId, NodeKind, Rect, Sizing, TextAutoResize, TextProps, Vec2};
+use desigma_doc::{
+    resolve_node, AutoLayout, Constraint, Document, LayoutAlign, LayoutDirection, NodeId, NodeKind, Rect, Sizing, TextAutoResize, TextProps, Vec2,
+};
 
 /// One participating child, as seen by the solver.
 #[derive(Clone, Copy, Debug)]
@@ -67,6 +69,9 @@ impl Axes {
 /// Solves an auto-layout frame. `frame` is the current frame size (used for
 /// fixed axes). Padding order is top, right, bottom, left.
 pub fn compute(al: &AutoLayout, frame: Vec2, kids: &[ChildIn]) -> LayoutOut {
+    if let Some(cols) = al.grid_columns() {
+        return compute_grid(al, cols, frame, kids);
+    }
     let ax = Axes { horiz: al.direction == LayoutDirection::Horizontal };
     let [pt, pr, pb, pl] = al.padding;
     let (pm_start, pm_end, pc_start, pc_end) = if ax.horiz { (pl, pr, pt, pb) } else { (pt, pb, pl, pr) };
@@ -177,6 +182,67 @@ pub fn compute(al: &AutoLayout, frame: Vec2, kids: &[ChildIn]) -> LayoutOut {
     LayoutOut { frame: ax.vec(frame_main, frame_cross), rects }
 }
 
+/// Grid flow: equal-width columns filled row by row. A row is as tall as its tallest child;
+/// rows holding only "Fill" children share the height a fixed frame has left. The caller passes
+/// children measured with width as the main axis (grids are always horizontal).
+fn compute_grid(al: &AutoLayout, cols: usize, frame: Vec2, kids: &[ChildIn]) -> LayoutOut {
+    let [pt, pr, pb, pl] = al.padding;
+    let (gap_x, gap_y) = (al.item_spacing, al.counter_spacing);
+    let hug_w = al.primary_sizing == Sizing::Hug;
+    let hug_h = al.counter_sizing == Sizing::Hug;
+    let gaps_x = gap_x * (cols as f32 - 1.0);
+    // Children that set a track's size on their own; "Fill" ones only count when nothing else does.
+    let extent = |items: &[ChildIn], fills: fn(&ChildIn) -> bool, len: fn(&ChildIn) -> f32| {
+        let own = items.iter().filter(|k| !fills(k)).map(len).reduce(f32::max);
+        own.unwrap_or_else(|| items.iter().map(len).fold(0.0, f32::max))
+    };
+    let width = |k: &ChildIn| clamp_opt(k.size.x, k.min_main, k.max_main);
+    let height = |k: &ChildIn| clamp_opt(k.size.y, k.min_cross, k.max_cross);
+
+    let col_w = if hug_w { extent(kids, |k| k.main_fill, width) } else { ((frame.x - pl - pr - gaps_x) / cols as f32).max(0.0) };
+    let rows: Vec<&[ChildIn]> = kids.chunks(cols).collect();
+    let gaps_y = gap_y * (rows.len() as f32 - 1.0).max(0.0);
+    let mut row_h: Vec<f32> = rows.iter().map(|r| extent(r, |k| k.cross_fill, height)).collect();
+    if !hug_h {
+        let stretchy: Vec<usize> = (0..rows.len()).filter(|i| rows[*i].iter().all(|k| k.cross_fill)).collect();
+        if !stretchy.is_empty() {
+            let used: f32 = (0..rows.len()).filter(|i| !stretchy.contains(i)).map(|i| row_h[i]).sum();
+            let each = ((frame.y - pt - pb - gaps_y - used) / stretchy.len() as f32).max(0.0);
+            for i in stretchy {
+                row_h[i] = each;
+            }
+        }
+    }
+    let out_frame = v2(
+        if !hug_w {
+            frame.x
+        } else if kids.is_empty() {
+            pl + pr
+        } else {
+            pl + pr + gaps_x + col_w * cols as f32
+        },
+        if hug_h { pt + pb + gaps_y + row_h.iter().sum::<f32>() } else { frame.y },
+    );
+
+    let offset = |align: LayoutAlign, free: f32| match align {
+        LayoutAlign::Center => free / 2.0,
+        LayoutAlign::End => free,
+        _ => 0.0,
+    };
+    let mut rects = Vec::with_capacity(kids.len());
+    let mut y = pt;
+    for (row, h) in rows.iter().zip(&row_h) {
+        for (c, k) in row.iter().enumerate() {
+            let kw = clamp_opt(if k.main_fill { col_w } else { k.size.x }, k.min_main, k.max_main);
+            let kh = clamp_opt(if k.cross_fill { *h } else { k.size.y }, k.min_cross, k.max_cross);
+            let x = pl + c as f32 * (col_w + gap_x);
+            rects.push(Rect::new(x + offset(al.primary_align, col_w - kw), y + offset(al.counter_align, h - kh), kw, kh));
+        }
+        y += h + gap_y;
+    }
+    LayoutOut { frame: out_frame, rects }
+}
+
 fn fill_weight(k: &ChildIn) -> f32 {
     if k.grow > 0.0 {
         k.grow
@@ -258,7 +324,7 @@ fn layout_node_except(doc: &mut Document, ed: &mut Edit, id: NodeId, preserved: 
             }
         }
     }
-    let horiz = al.direction == LayoutDirection::Horizontal;
+    let horiz = al.direction == LayoutDirection::Horizontal || al.columns.is_some();
     let ids: Vec<NodeId> =
         children.iter().copied().filter(|c| doc.get(*c).map(|k| resolve_node(doc, k).visible && !k.layout_child.absolute).unwrap_or(false)).collect();
     let kids: Vec<ChildIn> = ids.iter().map(|c| child_in(doc, *c, horiz)).collect();
@@ -490,6 +556,52 @@ mod tests {
         k.cross_fill = true;
         let out = compute(&al(), v2(100.0, 80.0), &[k]);
         assert_eq!(out.rects[0].h, 70.0);
+    }
+
+    fn grid(cols: u32) -> AutoLayout {
+        AutoLayout { columns: Some(cols), counter_spacing: 4.0, primary_sizing: Sizing::Fixed, counter_sizing: Sizing::Hug, ..al() }
+    }
+
+    #[test]
+    fn grid_fills_equal_columns_row_by_row() {
+        let mut fill = kid(1.0, 20.0);
+        fill.main_fill = true;
+        let out = compute(&grid(3), v2(130.0, 0.0), &[fill, fill, fill, fill]);
+        // (130 - 10 padding - 20 gaps) / 3 = 33.33
+        let w = 100.0 / 3.0;
+        assert!((out.rects[1].x - (5.0 + w + 10.0)).abs() < 1e-3 && (out.rects[1].w - w).abs() < 1e-3);
+        assert_eq!((out.rects[3].x, out.rects[3].y), (5.0, 29.0)); // 5 padding + 20 row + 4 gap
+        assert_eq!(out.frame, v2(130.0, 54.0));
+    }
+
+    #[test]
+    fn hugging_grid_takes_the_widest_and_tallest_children() {
+        let mut a = grid(2);
+        a.primary_sizing = Sizing::Hug;
+        let out = compute(&a, v2(0.0, 0.0), &[kid(30.0, 10.0), kid(50.0, 40.0), kid(20.0, 5.0)]);
+        assert_eq!(out.frame, v2(120.0, 59.0)); // 2 * 50 + 10 + 10, 40 + 4 + 5 + 10
+        assert_eq!(out.rects[2].y, 49.0);
+    }
+
+    #[test]
+    fn grid_aligns_inside_cells_and_shares_free_height() {
+        let mut a = grid(2);
+        a.counter_sizing = Sizing::Fixed;
+        (a.primary_align, a.counter_align) = (LayoutAlign::Center, LayoutAlign::End);
+        let mut stretch = kid(10.0, 10.0);
+        stretch.cross_fill = true;
+        let out = compute(&a, v2(120.0, 100.0), &[kid(10.0, 10.0), kid(10.0, 30.0), stretch]);
+        assert_eq!(out.rects[0], Rect::new(25.0, 25.0, 10.0, 10.0));
+        assert_eq!(out.rects[2], Rect::new(25.0, 39.0, 10.0, 56.0)); // 90 - 30 - 4
+        assert_eq!(out.frame, v2(120.0, 100.0));
+    }
+
+    #[test]
+    fn empty_and_degenerate_grids_do_not_break() {
+        let mut a = grid(0);
+        a.primary_sizing = Sizing::Hug;
+        assert_eq!(compute(&a, v2(9.0, 9.0), &[]).frame, v2(10.0, 10.0));
+        assert_eq!(compute(&a, v2(9.0, 9.0), &[kid(4.0, 4.0)]).frame, v2(14.0, 14.0));
     }
 
     #[test]

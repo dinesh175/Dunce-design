@@ -1,10 +1,13 @@
 //! Organization selection for the native home screen.
 
-pub(crate) mod ui;
 pub(crate) mod projects;
+pub(crate) mod ui;
 
-use crate::{app::App, home::{Home, Section}};
-use desigma_library::{Library, workspace::Workspace};
+use crate::{
+    app::App,
+    home::{Home, Section},
+};
+use desigma_library::{workspace::Workspace, Library};
 use std::path::PathBuf;
 
 impl App {
