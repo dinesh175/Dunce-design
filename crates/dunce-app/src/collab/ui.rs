@@ -236,6 +236,10 @@ pub fn share_popover(app: &mut App, ctx: &Context) {
         app.collab.share.open = false;
         return;
     }
+    if crate::team::AVAILABLE && !app.collab.hosting() {
+        crate::team::share_dialog(app, ctx);
+        return;
+    }
     let Some(anchor) = app.collab.share.anchor else { return };
     let screen = ctx.content_rect();
     let hid = Id::new("collab-share-height");
@@ -257,8 +261,6 @@ pub fn share_popover(app: &mut App, ctx: &Context) {
         y += 32.0;
         if app.collab.hosting() {
             hosting_body(app, ui, &p, x0, w, &mut y);
-        } else if crate::team::AVAILABLE {
-            crate::team::share_body(app, ui, &p, x0, w, &mut y);
         } else {
             idle_body(app, ui, ctx, &p, x0, w, &mut y);
         }

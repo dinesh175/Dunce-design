@@ -8,9 +8,11 @@
 //! (the owner turned it off) and `login.json` (signed in to someone else's team).
 
 mod login;
+mod share;
 mod ui;
 
-pub use ui::{share_body, show};
+pub use share::dialog as share_dialog;
+pub use ui::show;
 
 use crate::app::App;
 use crate::collab::link::{self, GuestEv, GuestLink, NetGuest, Redial};
@@ -19,7 +21,7 @@ use crate::home::{Dialog, Home, Intent, Section};
 use dunce_collab::wire::{encode, ToGuest, ToHost};
 use dunce_doc::Document;
 use dunce_net::{JoinError, Ticket};
-use dunce_server::team::{self, Credentials, FileInfo, Person, TeamServer, ToMember, ToTeam};
+use dunce_server::team::{self, Credentials, FileInfo, LinkView, Person, TeamLink, TeamServer, ToMember, ToTeam};
 use egui::Context;
 use login::Login;
 use std::path::PathBuf;
@@ -90,8 +92,17 @@ pub struct TeamState {
     invite: Option<String>,
     /// Open the file being created once it is there.
     open_created: bool,
-    /// The file that was open when Share started the team: goes in once the team is on.
-    to_share: Option<Document>,
+    /// The file that was open when Share started the team, and its id in the library: goes in once
+    /// the team is on.
+    to_share: Option<(Document, Option<String>)>,
+    /// The library file being added, and the hash of its content.
+    copying: Option<(String, u64)>,
+    /// The team file opened last.
+    current: Option<String>,
+    pub(crate) share: share::ShareState,
+    goto: Option<share::Goto>,
+    /// How to show the file being opened by a link.
+    view: Option<LinkView>,
     draining: Vec<Drain>,
     /// Asked for on the Team screen.
     todo: Vec<ui::Do>,
@@ -117,7 +128,7 @@ impl TeamState {
 
     /// Files can be added to the team now.
     pub fn can_add(&self) -> bool {
-        self.online() && self.me.as_ref().is_some_and(|m| !m.view_only)
+        self.online() && self.me.as_ref().is_some_and(|m| !m.view_only && !m.guest)
     }
 
     /// The invite link on screen.
@@ -129,6 +140,11 @@ impl TeamState {
     #[cfg(test)]
     pub fn server_ticket(&self) -> Option<String> {
         self.server.as_ref().map(|s| s.ticket().encode())
+    }
+
+    #[cfg(test)]
+    pub fn server_files(&self) -> usize {
+        self.files.len()
     }
 
     #[cfg(test)]
@@ -187,6 +203,7 @@ impl TeamState {
         self.team.clear();
         self.invite = None;
         self.offline = None;
+        self.goto = None;
         self.open_created = false;
         self.attempt = 0;
         self.retry_at = 0.0;
@@ -217,7 +234,9 @@ pub fn pump(app: &mut App, ctx: &Context) {
         app.team.starting = None;
         match done {
             Ok(s) => {
+                let goto = app.team.goto.take();
                 app.team.disconnect();
+                app.team.goto = goto;
                 app.team.account = Some(Account { ticket: s.local_ticket(), token: s.owner_token().to_string() });
                 app.team.server = Some(s);
             }
@@ -235,6 +254,7 @@ pub fn pump(app: &mut App, ctx: &Context) {
     for what in std::mem::take(&mut app.team.todo) {
         ui::run(app, what);
     }
+    share::pump(app, ctx);
     let t = &mut app.team;
     if t.lobby.is_none() {
         if let Some(a) = t.account.clone() {
@@ -347,7 +367,10 @@ fn member_msg(app: &mut App, msg: ToMember) {
                 l.login = false;
             }
             if let Some(token) = token {
-                if let Some((ticket, _)) = team::parse_link(&t.forms.link) {
+                if let Some(link) = TeamLink::parse(&t.forms.link) {
+                    let ticket = link.ticket.clone();
+                    // the login took the code
+                    t.goto = link.file.is_some().then_some(share::Goto { link, redeemed: true });
                     let l = Login { ticket: ticket.clone(), token: token.clone(), team: t.team.clone() };
                     t.account = Some(Account { ticket, token });
                     let saved = t.dir.as_ref().map(|d| l.save(d));
@@ -368,12 +391,15 @@ fn member_msg(app: &mut App, msg: ToMember) {
             t.files = files;
             t.people = people;
             if t.can_add() {
-                if let Some(doc) = t.to_share.take() {
-                    app.create_team_file(&doc.name, &doc, true);
+                if let Some((doc, id)) = t.to_share.take() {
+                    app.share_doc(&doc, id);
                 }
             }
         }
         ToMember::Created { id } => {
+            if let (Some((file, doc)), Some(dir)) = (app.team.copying.take(), &app.team.dir) {
+                share::remember(dir, &file, doc, &id);
+            }
             if std::mem::take(&mut app.team.open_created) {
                 app.open_team_file(&id);
                 if app.collab.share.open {
@@ -385,11 +411,14 @@ fn member_msg(app: &mut App, msg: ToMember) {
         }
         ToMember::Invite { code } => {
             if let Some(s) = &app.team.server {
-                app.team.invite = Some(team::link(&s.ticket(), Some(&code)));
+                app.team.invite = Some(TeamLink { ticket: s.ticket(), code: Some(code), file: None, view: LinkView::Editor }.to_string());
             }
         }
+        ToMember::InvitedToFile { file, emails, code } => share::invited(app, &file, &emails, &code),
         ToMember::Error(e) => {
             app.team.open_created = false;
+            app.team.copying = None;
+            app.team.goto = None;
             app.show_toast(e, true);
         }
     }
@@ -455,9 +484,14 @@ impl App {
             h.search.clear();
         }
         if self.team.account.is_some() || self.team.starting.is_some() {
-            let same = team::parse_link(link).zip(self.team.account.as_ref()).is_some_and(|((t, _), a)| t.endpoint_id() == a.ticket.endpoint_id());
-            if !same {
-                self.show_toast("You are already in a team. Leave it first to join another", true);
+            let link = TeamLink::parse(link);
+            // a link opened while the team is still starting waits for it
+            let same = |l: &TeamLink| self.team.account.as_ref().is_none_or(|a| l.ticket.endpoint_id() == a.ticket.endpoint_id());
+            match link.filter(same) {
+                Some(link) if link.file.is_some() => self.team.goto = Some(share::Goto { link, redeemed: false }),
+                Some(TeamLink { code: Some(code), .. }) => self.team.tell(&ToTeam::Redeem { code }),
+                Some(_) => {}
+                None => self.show_toast("You are already in a team. Leave it first to join another", true),
             }
             return;
         }
@@ -468,7 +502,7 @@ impl App {
 
     fn team_sign_in(&mut self) {
         let f = &self.team.forms;
-        let Some((ticket, invite)) = team::parse_link(&f.link) else {
+        let Some(TeamLink { ticket, code: invite, .. }) = TeamLink::parse(&f.link) else {
             self.team.forms.error = Some(format!("That is not a team link. It starts with {}", team::TEAM_SCHEME));
             return;
         };
@@ -526,6 +560,7 @@ impl App {
                 if let Some(j) = &mut self.collab.joining {
                     j.team = true;
                 }
+                self.team.current = Some(id.to_string());
             }
             Err(e) => self.show_toast(format!("Cannot open the file: {e}"), true),
         }
@@ -546,13 +581,30 @@ impl App {
     /// first when there is none.
     fn share_open_file(&mut self) {
         crate::decks::ui::flush_notes(self);
-        let doc = self.doc.clone();
+        let (doc, id) = (self.doc.clone(), self.lib_file.as_ref().map(|f| f.id.clone()));
         if self.team.can_add() {
-            self.create_team_file(&doc.name, &doc, true);
+            self.share_doc(&doc, id);
         } else if self.team.account.is_none() {
-            self.team.to_share = Some(doc);
+            self.team.to_share = Some((doc, id));
             ui::run(self, ui::Do::Start);
         }
+    }
+
+    /// A library file that was shared before and is still the same opens the copy in the team,
+    /// where everybody else is.
+    fn share_doc(&mut self, doc: &Document, id: Option<String>) {
+        let hash = crate::home::session::doc_hash(doc);
+        if let Some(id) = id {
+            let before = self.team.dir.as_ref().and_then(|d| share::shared_before(d, &id, hash));
+            if let Some(file) = before.filter(|b| self.team.files.iter().any(|f| &f.id == b)) {
+                // its link stays as it was set there
+                self.team.share.apply = None;
+                self.open_team_file(&file);
+                return;
+            }
+            self.team.copying = Some((id, hash));
+        }
+        self.create_team_file(&doc.name, doc, true);
     }
 
     fn new_team_file(&mut self) {

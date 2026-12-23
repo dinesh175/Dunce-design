@@ -15,7 +15,17 @@ with no account and no server to run.
 
 ## Teams
 
-Teams are how people work together in the desktop app: **Share** in an open file puts it in the team (starting one if needed) and makes an invite link. The one-off sessions described in the rest of this document are the machinery underneath; the app no longer offers to start one, and still opens `dunce://join/` links.
+Teams are how people work together in the desktop app. The one-off sessions described in the rest of this document are the machinery underneath; the app no longer offers to start one, and still opens `dunce://join/` links.
+
+**Share** in an open file works as in Figma:
+
+- **Copy link** copies the file's link. A file that is not in the team yet goes there first (as a copy, which stays open), and the team starts if there is none. Sharing the same unchanged file again leads back to that copy.
+- **Anyone with the link** can edit, can view, or has no access. The setting applies at once to everybody who came by the link. No access ends the link for good: turning it on again makes a new one.
+- **Invite** lets people in whatever the link's setting. The app has no mail server, so it opens a mail with the link in your own mail app, for you to send. One invitation makes as many accounts as it has addresses.
+- **People** (the row with the faces) lists everybody with access; the owner changes or removes each one there.
+- **Copy Dev Mode link** and **Copy prototype link** open the file in Dev Mode or as a playing prototype.
+
+Someone who came by a file's link or invitation has an account like everybody else, but sees and opens only the files shared with them. The server checks this on every connection (`Book::access`).
 
 A session ends when the host closes the file. A team stays: one person's computer is the server, and the people they invited log in and work on the team's files, with no session to join.
 
@@ -27,7 +37,7 @@ A session ends when the host closes the file. A team stays: one person's compute
 
 How it is built: `dunce_server::team` is one `dunce_net::Host` whose key is kept, so links keep working. Each connection shows credentials in the encrypted handshake: a name and password the first time, a random token afterwards. A connection without a file is the lobby (`proto::ToMember` / `ToTeam`); one with a file is an ordinary session run by a `Room`, which saves the file every few seconds and keeps backups. Every editor is a guest, the owner's too. The app side is `crates/dunce-app/src/team`.
 
-Kept in the library's `.team` folder: `server/team.json` (people, invites and the file list), `server/server-key`, `server/owner-token`, `server/files/`, `server/removed/`, and `login.json` for a login to someone else's team. Passwords are stored as Argon2 hashes and tokens as SHA-256. Five wrong passwords lock a name for a while. An invite makes one account.
+Kept in the library's `.team` folder: `server/team.json` (people, invites and the file list), `server/server-key`, `server/owner-token`, `server/files/`, `server/removed/`, and `login.json` for a login to someone else's team. Passwords are stored as Argon2 hashes and tokens as SHA-256. Five wrong passwords lock a name for a while. An invite to the team makes one account. A file's link is `dunce://team/<ticket>/<code>/<file>`, with `/dev` or `/proto` at the end (`proto::TeamLink`).
 
 Limits: 60 MB per file when it is added; the browser version cannot take part; if the connection is lost for more than two minutes, an open file becomes a copy to save.
 

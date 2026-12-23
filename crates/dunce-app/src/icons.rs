@@ -102,6 +102,7 @@ pub enum Icon {
     Flag,
     Play,
     Folder,
+    Globe,
     Trash,
     Clock,
     GridView,
@@ -197,6 +198,7 @@ impl Icon {
         Icon::Variables,
         Icon::Help,
         Icon::Folder,
+        Icon::Globe,
         Icon::Trash,
         Icon::Clock,
         Icon::GridView,
@@ -341,6 +343,7 @@ impl Icon {
             Icon::Logo => return None,
             Icon::File => "file",
             Icon::Folder => "folder",
+            Icon::Globe => "globe",
             Icon::Trash => "trash-2",
             Icon::Clock => "clock",
             Icon::GridView => "layout-grid",
@@ -505,6 +508,7 @@ lucide!(
     "hexagon",
     "circle-help",
     "folder",
+    "globe",
     "trash-2",
     "clock",
     "layout-grid",
@@ -738,7 +742,7 @@ mod tests {
         for i in Icon::ALL {
             assert!(seen.insert(*i), "{i:?} listed twice");
         }
-        assert_eq!(seen.len(), 143);
+        assert_eq!(seen.len(), 144);
     }
 
     #[test]

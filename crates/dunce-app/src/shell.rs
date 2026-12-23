@@ -381,6 +381,7 @@ impl Shell {
             || self.app.ui.comp_dialog.is_some()
             || self.app.ui.bulk_rename.is_some()
             || self.app.dialog.is_some()
+            || (self.app.collab.share.open && crate::team::AVAILABLE && !self.app.collab.hosting())
             || self.app.history.save_modal.is_some()
             || self.app.dev.compare.is_some()
             || self.app.updater.dialog

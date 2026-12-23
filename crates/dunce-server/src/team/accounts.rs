@@ -1,6 +1,6 @@
 //! Who belongs to the team: accounts, invites and the list of files, kept in `team.json`.
 
-use super::proto::Person;
+use super::proto::{Access, Grant, Invited, Person, Shared};
 use argon2::{
     password_hash::{rand_core::OsRng, PasswordHash, SaltString},
     Argon2, PasswordHasher as _, PasswordVerifier as _,
@@ -8,7 +8,7 @@ use argon2::{
 use dunce_collab::wire::digest;
 use serde::{Deserialize, Serialize};
 use std::{
-    collections::HashMap,
+    collections::{BTreeMap, HashMap},
     path::Path,
     time::{Duration, Instant},
 };
@@ -16,6 +16,8 @@ use std::{
 pub const MIN_PASSWORD: usize = 8;
 /// Computers one person can be signed in on; the oldest is signed out beyond this.
 const MAX_TOKENS: usize = 10;
+/// Accounts in one team: a file's link makes one for everybody who opens it.
+const MAX_MEMBERS: usize = 1000;
 const MAX_FAILS: u32 = 5;
 const LOCKOUT: Duration = Duration::from_secs(60);
 
@@ -25,6 +27,9 @@ pub struct Member {
     pub name: String,
     pub owner: bool,
     pub view_only: bool,
+    /// Only these files, by id. `None` is the whole team.
+    #[serde(default)]
+    only: Option<BTreeMap<String, Grant>>,
     /// Argon2 hash. The owner signs in by the key on their own computer and has none.
     password: Option<String>,
     /// SHA-256 of the tokens of the computers signed in.
@@ -35,6 +40,18 @@ pub struct Member {
 struct Invite {
     code: String,
     view_only: bool,
+    /// To this file only, for the people at `emails`.
+    #[serde(default)]
+    file: Option<String>,
+    #[serde(default)]
+    emails: Vec<String>,
+    /// Accounts it can still let in.
+    #[serde(default = "one")]
+    left: usize,
+}
+
+fn one() -> usize {
+    1
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -43,6 +60,11 @@ pub struct FileMeta {
     pub name: String,
     pub kind: String,
     pub modified: u64,
+    /// What anyone with `code` may do.
+    #[serde(default)]
+    pub anyone: Option<Access>,
+    #[serde(default)]
+    pub code: String,
 }
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
@@ -104,7 +126,7 @@ impl Book {
     }
 
     pub fn person(&self, m: &Member, online: bool) -> Person {
-        Person { id: m.id.clone(), name: m.name.clone(), owner: m.owner, view_only: m.view_only, online }
+        Person { id: m.id.clone(), name: m.name.clone(), owner: m.owner, view_only: m.view_only, online, guest: m.only.is_some() }
     }
 
     /// The owner's account signs in with `token`, which stays on their computer.
@@ -113,14 +135,123 @@ impl Book {
         let tokens = vec![digest(token.as_bytes())];
         match self.members.iter_mut().find(|m| m.owner) {
             Some(m) => m.tokens = tokens,
-            None => self.members.push(Member { id: secret()[..16].into(), name, owner: true, view_only: false, password: None, tokens }),
+            None => self.members.push(Member { id: secret()[..16].into(), name, owner: true, view_only: false, only: None, password: None, tokens }),
         }
     }
 
     pub fn invite(&mut self, view_only: bool) -> String {
         let code = secret()[..32].to_string();
-        self.invites.push(Invite { code: code.clone(), view_only });
+        self.invites.push(Invite { code: code.clone(), view_only, file: None, emails: vec![], left: 1 });
         code
+    }
+
+    pub fn invite_to_file(&mut self, file: &str, emails: Vec<String>, access: Access) -> String {
+        let code = secret()[..32].to_string();
+        let left = emails.len();
+        self.invites.push(Invite { code: code.clone(), view_only: access == Access::View, file: Some(file.into()), emails, left });
+        code
+    }
+
+    pub fn cancel_invite(&mut self, code: &str) {
+        self.invites.retain(|i| i.code != code);
+    }
+
+    pub fn invited(&self, file: &str) -> Vec<Invited> {
+        let of = self.invites.iter().filter(|i| i.file.as_deref() == Some(file));
+        of.map(|i| Invited { code: i.code.clone(), emails: i.emails.clone(), access: if i.view_only { Access::View } else { Access::Edit } }).collect()
+    }
+
+    /// Turning the link off throws its code away, so that links sent earlier stay dead.
+    pub fn set_anyone(&mut self, file: &str, access: Option<Access>) -> bool {
+        let Some(f) = self.files.iter_mut().find(|f| f.id == file) else { return false };
+        f.anyone = access;
+        match access {
+            None => f.code.clear(),
+            Some(_) if f.code.is_empty() => f.code = secret()[..32].to_string(),
+            Some(_) => {}
+        }
+        true
+    }
+
+    /// What `member` may do with `file`; `None` keeps them out.
+    pub fn access(&self, member: &str, file: &str) -> Option<Access> {
+        let f = self.files.iter().find(|f| f.id == file)?;
+        let m = self.member(member)?;
+        match &m.only {
+            None => Some(if m.view_only { Access::View } else { Access::Edit }),
+            Some(files) => match files.get(file)? {
+                Grant::Link => f.anyone,
+                Grant::Own(a) => Some(*a),
+            },
+        }
+    }
+
+    pub fn is_guest(&self, member: &str) -> bool {
+        self.member(member).is_none_or(|m| m.only.is_some())
+    }
+
+    /// The people who have `file` without having the whole team.
+    pub fn shared(&self, file: &str) -> Vec<Shared> {
+        let grant = |m: &Member| m.only.as_ref().and_then(|o| o.get(file).copied());
+        self.members.iter().filter_map(|m| grant(m).map(|grant| Shared { person: m.id.clone(), grant })).collect()
+    }
+
+    /// Changes what a person who has only some files may do with one. Someone left with no file is
+    /// removed.
+    pub fn set_file_access(&mut self, id: &str, file: &str, access: Option<Access>) {
+        let Some(files) = self.members.iter_mut().find(|m| m.id == id).and_then(|m| m.only.as_mut()) else { return };
+        match access {
+            Some(a) if files.contains_key(file) => _ = files.insert(file.into(), Grant::Own(a)),
+            Some(_) => {}
+            None => _ = files.remove(file),
+        }
+        self.members.retain(|m| m.only.as_ref().is_none_or(|o| !o.is_empty()));
+    }
+
+    /// Forgets a removed file: its link, its invites and who had it.
+    pub fn remove_file(&mut self, file: &str) {
+        self.files.retain(|f| f.id != file);
+        self.invites.retain(|i| i.file.as_deref() != Some(file));
+        for files in self.members.iter_mut().filter_map(|m| m.only.as_mut()) {
+            files.remove(file);
+        }
+        self.members.retain(|m| m.only.as_ref().is_none_or(|o| !o.is_empty()));
+    }
+
+    /// Whether `code` is an invite or a file's link.
+    fn good(&self, code: &str) -> bool {
+        self.invites.iter().any(|i| i.code == code) || self.linked(code).is_some()
+    }
+
+    fn linked(&self, code: &str) -> Option<String> {
+        self.files.iter().find(|f| f.anyone.is_some() && !f.code.is_empty() && f.code == code).map(|f| f.id.clone())
+    }
+
+    /// Gives `member` what `code` stands for. Spends an invite only when it brings something new.
+    pub fn redeem(&mut self, member: &str, code: &str) -> bool {
+        let linked = self.linked(code);
+        let invite = self.invites.iter().position(|i| i.code == code);
+        let Some(m) = self.members.iter_mut().find(|m| m.id == member) else { return false };
+        let Some(only) = &mut m.only else { return linked.is_some() || invite.is_some() };
+        if let Some(file) = linked {
+            only.entry(file).or_insert(Grant::Link);
+            return true;
+        }
+        let Some(i) = invite else { return false };
+        let access = if self.invites[i].view_only { Access::View } else { Access::Edit };
+        match &self.invites[i].file {
+            Some(file) if only.get(file) == Some(&Grant::Own(access)) => return true,
+            Some(file) => _ = only.insert(file.clone(), Grant::Own(access)),
+            None => {
+                m.only = None;
+                m.view_only = access == Access::View;
+            }
+        }
+        self.invites[i].left = self.invites[i].left.saturating_sub(1);
+        if self.invites[i].left == 0 {
+            self.invites.remove(i);
+        }
+        true
     }
 
     /// Who holds this token.
@@ -143,7 +274,7 @@ impl Book {
                 return Err("Too many wrong passwords. Try again in a minute.".into());
             }
         }
-        let invited = invite.and_then(|c| self.invites.iter().position(|i| i.code == c));
+        let invited = invite.filter(|c| self.good(c));
         let token = secret();
         let stored = digest(token.as_bytes());
         if let Some(m) = self.by_name(&name) {
@@ -153,6 +284,9 @@ impl Book {
                 m.tokens.drain(..extra);
                 let id = m.id.clone();
                 self.fails.remove(&key);
+                if let Some(code) = invited {
+                    self.redeem(&id, code);
+                }
                 return Ok((id, token));
             }
             if invited.is_some() {
@@ -161,9 +295,12 @@ impl Book {
             self.fail(key);
             return Err(WRONG.into());
         }
-        let Some(i) = invited else {
+        let Some(code) = invited else {
             if invite.is_some() {
-                return Err("This invite was already used. If it was you, log in with the name and password you chose. Otherwise ask for a new invite.".into());
+                return Err(
+                    "This link was already used or turned off. If you used it, log in with the name and password you chose. Otherwise ask for a new link."
+                        .into(),
+                );
             }
             self.fail(key);
             return Err(WRONG.into());
@@ -171,10 +308,13 @@ impl Book {
         if password.chars().count() < MIN_PASSWORD {
             return Err(format!("Choose a password of at least {MIN_PASSWORD} characters."));
         }
+        if self.members.len() >= MAX_MEMBERS {
+            return Err("This team is full.".into());
+        }
         let password = Some(hash(password)?);
-        let view_only = self.invites.remove(i).view_only;
         let id = secret()[..16].to_string();
-        self.members.push(Member { id: id.clone(), name, owner: false, view_only, password, tokens: vec![stored] });
+        self.members.push(Member { id: id.clone(), name, owner: false, view_only: false, only: Some(BTreeMap::new()), password, tokens: vec![stored] });
+        self.redeem(&id, code);
         Ok((id, token))
     }
 
@@ -232,5 +372,37 @@ mod tests {
             assert!(b.login(None, "Ana", "wrong guess").unwrap_err().contains("do not match"));
         }
         assert!(b.login(None, "Ana", "long enough").unwrap_err().contains("Too many"));
+    }
+
+    #[test]
+    fn a_link_gives_one_file_and_an_invite_by_email_outlives_it() {
+        let mut b = Book::default();
+        b.set_owner("Dana", "t");
+        for id in ["f1", "f2"] {
+            b.files.push(FileMeta { id: id.into(), name: id.into(), kind: "Design".into(), modified: 0, anyone: None, code: String::new() });
+        }
+        assert!(b.login(Some(""), "Eve", "long enough").is_err(), "no code is not a link");
+        assert!(b.set_anyone("f1", Some(Access::View)));
+        let code = b.files[0].code.clone();
+        // a link works for any number of people, and only for its file
+        let (ana, _) = b.login(Some(&code), "Ana", "long enough").unwrap();
+        let (bob, _) = b.login(Some(&code), "Bob", "long enough").unwrap();
+        assert_eq!((b.access(&ana, "f1"), b.access(&ana, "f2")), (Some(Access::View), None));
+        // an invite is used up by as many people as it was sent to
+        let mail = b.invite_to_file("f1", vec!["bob@example.com".into()], Access::Edit);
+        assert!(b.redeem(&bob, &mail) && !b.redeem(&ana, &mail) && b.invited("f1").is_empty());
+        // the link follows its setting, the invite does not
+        b.set_anyone("f1", Some(Access::Edit));
+        assert_eq!(b.access(&ana, "f1"), Some(Access::Edit));
+        b.set_anyone("f1", None);
+        assert_eq!((b.access(&ana, "f1"), b.access(&bob, "f1")), (None, Some(Access::Edit)));
+        b.set_anyone("f1", Some(Access::View));
+        assert!(!b.redeem(&bob, &code) && b.login(Some(&code), "Eve", "long enough").is_err(), "the old link stays dead");
+        // an invite to the team opens everything
+        let team = b.invite(false);
+        assert!(b.redeem(&bob, &team));
+        assert_eq!((b.access(&bob, "f2"), b.is_guest(&bob)), (Some(Access::Edit), false));
+        b.set_file_access(&ana, "f1", None);
+        assert!(b.member(&ana).is_none() && b.member(&bob).is_some());
     }
 }

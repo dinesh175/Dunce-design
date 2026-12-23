@@ -4,7 +4,7 @@ use dunce_collab::wire::{ToGuest, ToHost};
 use dunce_collab::{ClientMsg, GuestSession, Role};
 use dunce_doc::{Document, Node, NodeId, Rect};
 use dunce_net::{Guest, GuestEvent, GuestOptions, JoinError, Network, Ticket};
-use dunce_server::team::{link, parse_link, Credentials, FileInfo, Person, TeamServer, ToMember, ToTeam};
+use dunce_server::team::{Access, Credentials, FileInfo, LinkView, Person, TeamLink, TeamServer, ToMember, ToTeam};
 use std::{
     path::{Path, PathBuf},
     time::{Duration, Instant},
@@ -64,6 +64,13 @@ fn state(g: &Guest, ok: impl Fn(&[FileInfo], &[Person]) -> bool) -> (Vec<FileInf
 
 fn tell(g: &Guest, m: &ToTeam) {
     g.send(serde_json::to_vec(m).unwrap()).unwrap();
+}
+
+/// What a link holds after it was sent as text.
+fn parse(l: &TeamLink) -> (Ticket, Option<String>) {
+    let back = TeamLink::parse(&l.to_string()).unwrap();
+    assert_eq!((&back.code, &back.file, back.view), (&l.code, &l.file, l.view));
+    (back.ticket, back.code)
 }
 
 /// An editor without a screen.
@@ -148,7 +155,7 @@ fn people_sign_in_and_edit_together_and_everything_survives_a_restart() {
     let code = wait(&owner, |m| if let ToMember::Invite { code } = m { Some(code) } else { None });
 
     // Ana opens the invite link and chooses a password
-    let (t, invite) = parse_link(&link(&server.ticket(), Some(&code))).unwrap();
+    let (t, invite) = parse(&TeamLink { ticket: server.ticket(), code: Some(code.clone()), file: None, view: LinkView::Editor });
     assert_eq!(invite.as_deref(), Some(code.as_str()));
     let ana = dial(&t, &login(invite.as_deref(), "Ana", "correct horse")).unwrap();
     let tok = wait(&ana, |m| match m {
@@ -234,6 +241,63 @@ fn strangers_viewers_and_removed_people_are_kept_out() {
     let _ = std::fs::remove_dir_all(d);
 }
 
+#[test]
+fn a_file_link_lets_anyone_into_that_file_only() {
+    let d = dir("anyone");
+    let server = start(&d);
+    let owner = dial(&server.local_ticket(), &token(server.owner_token(), None)).unwrap();
+    let create = |name: &str| {
+        tell(&owner, &ToTeam::Create { name: name.into(), doc: new_doc() });
+        wait(&owner, |m| if let ToMember::Created { id } = m { Some(id) } else { None })
+    };
+    let (file, secret) = (create("Plan"), create("Salaries"));
+    tell(&owner, &ToTeam::SetAnyone { file: file.clone(), access: Some(Access::Edit) });
+    let code = state(&owner, |f, _| f.iter().any(|f| f.anyone.is_some())).0.iter().find(|f| f.id == file).unwrap().code.clone();
+    for view in [LinkView::Editor, LinkView::Dev, LinkView::Prototype] {
+        parse(&TeamLink { ticket: server.ticket(), code: None, file: Some(file.clone()), view });
+    }
+    let (t, code) = parse(&TeamLink { ticket: server.ticket(), code: Some(code), file: Some(file.clone()), view: LinkView::Dev });
+
+    let gus = dial(&t, &login(code.as_deref(), "Gus", "correct horse")).unwrap();
+    let (tok, id) = wait(&gus, |m| if let ToMember::Welcome { token, you, .. } = m { Some((token.unwrap(), you.id)) } else { None });
+    let (files, _) = state(&gus, |f, _| !f.is_empty());
+    assert_eq!(files.iter().map(|f| f.id.as_str()).collect::<Vec<_>>(), [file.as_str()], "the other file is not even listed");
+    assert!(why(dial(&t, &token(&tok, Some(&secret)))).contains("no longer have access"));
+    for m in [
+        ToTeam::Create { name: "n".into(), doc: new_doc() },
+        ToTeam::RenameFile { id: secret.clone(), name: "n".into() },
+        ToTeam::SetAnyone { file: secret.clone(), access: Some(Access::Edit) },
+        ToTeam::InviteToFile { file: secret.clone(), emails: vec!["g@example.com".into()], access: Access::Edit },
+        ToTeam::SetFileAccess { file: file.clone(), person: id.clone(), access: Some(Access::Edit) },
+    ] {
+        tell(&gus, &m);
+        wait(&gus, |m| matches!(m, ToMember::Error(_)).then_some(()));
+    }
+
+    // the link's setting applies at once to whoever came by it
+    let mut g = Editor::open(&t, &tok, &file);
+    assert_eq!(g.role, Role::Editor);
+    tell(&owner, &ToTeam::SetAnyone { file: file.clone(), access: Some(Access::View) });
+    g.until("viewing only", |e| e.role == Role::Viewer);
+    tell(&owner, &ToTeam::SetAnyone { file: file.clone(), access: None });
+    let end = Instant::now() + T;
+    while !matches!(g.link.recv_timeout(Duration::from_millis(100)), Some(GuestEvent::Disconnected(_))) {
+        assert!(Instant::now() < end, "still in the file");
+    }
+    assert!(why(dial(&t, &token(&tok, Some(&file)))).contains("no longer have access"));
+    assert!(why(dial(&t, &login(code.as_deref(), "Eve", "correct horse"))).contains("turned off"));
+
+    // an invitation sent to them works without the link
+    tell(&owner, &ToTeam::InviteToFile { file: file.clone(), emails: vec!["gus@example.com".into()], access: Access::Edit });
+    let mail = wait(&owner, |m| if let ToMember::InvitedToFile { code, .. } = m { Some(code) } else { None });
+    tell(&gus, &ToTeam::Redeem { code: mail });
+    state(&gus, |f, _| f.len() == 1 && f[0].access == Access::Edit && f[0].invited.is_empty());
+    assert_eq!(Editor::open(&t, &tok, &file).role, Role::Editor);
+    drop((owner, gus, g));
+    drop(server);
+    let _ = std::fs::remove_dir_all(d);
+}
+
 /// Needs the internet (the relays and address lookup of iroh): run with `--ignored`.
 #[test]
 #[ignore]
@@ -244,7 +308,7 @@ fn an_invite_link_works_over_the_internet_and_after_a_restart() {
     let owner = dial_on(Network::Internet, &server.local_ticket(), &token(server.owner_token(), None)).unwrap();
     tell(&owner, &ToTeam::Invite { view_only: false });
     let code = wait(&owner, |m| if let ToMember::Invite { code } = m { Some(code) } else { None });
-    let (t, invite) = parse_link(&link(&server.ticket(), Some(&code))).unwrap();
+    let (t, invite) = parse(&TeamLink { ticket: server.ticket(), code: Some(code.clone()), file: None, view: LinkView::Editor });
     assert!(t.addr.addrs.iter().all(|a| a.is_relay()) && !t.addr.addrs.is_empty(), "the link holds no address of this computer");
     let ana = dial_on(Network::Internet, &t, &login(invite.as_deref(), "Ana", "correct horse")).unwrap();
     let tok = wait(&ana, |m| if let ToMember::Welcome { token, .. } = m { token } else { None });

@@ -170,24 +170,96 @@ fn a_library_file_can_be_shared_and_the_team_turned_off() {
 }
 
 #[test]
-fn share_in_an_open_file_starts_the_team_and_makes_an_invite_link() {
-    let (da, db) = (Tmp::new("open"), Tmp::new("idle"));
+fn copy_link_shares_the_open_file_and_the_link_opens_only_that_file() {
+    let (da, db) = (Tmp::new("open"), Tmp::new("visitor"));
     let (mut a, mut b) = (da.app(), db.app());
     let file = a.app().home.as_ref().unwrap().snap.files.first().expect("the sample file").clone();
     a.shell.app.open_library_file(&file.id);
     let layers = a.count();
+    // one click: the team starts, the file goes in, and the link is copied
     click(&mut a, "collab-share");
-    click(&mut a, "share-team");
-    until(&mut a, &mut b, "the file is open in the team", |a, _| a.app().collab.team_file());
-    assert_eq!((a.count(), a.app().doc.name.as_str()), (layers, file.name.as_str()));
-    // still in Share: the next step is right there
-    click(&mut a, "share-invite");
-    until(&mut a, &mut b, "a link", |a, _| a.app().team.invite_link().is_some());
     click(&mut a, "share-copy");
+    until(&mut a, &mut b, "the link is copied", |a, _| a.app().team.share.copied.is_some());
+    let link = a.app().team.share.copied.clone().unwrap();
+    assert!(a.app().collab.team_file());
+    assert_eq!((a.count(), a.app().doc.name.as_str()), (layers, file.name.as_str()));
     // the file it was made from is untouched
     assert!(a.app().lib.as_ref().unwrap().file(&file.id).is_ok());
+
+    // whoever opens it chooses a password and lands in the file
+    b.shell.app.open_join(Some(link.clone()));
+    b.frame(vec![]);
+    fill(&mut b, "team-name", "Gus");
+    fill(&mut b, "team-password", "correct horse");
+    click(&mut b, "team-login");
+    until(&mut a, &mut b, "Gus is in the file", |_, b| b.app().collab.team_file());
+    draw(&mut b, 300.0);
+    until(&mut a, &mut b, "the drawing arrives", |a, _| a.count() == layers + 1);
+    assert!(!b.app().team.can_add(), "the rest of the team is not theirs");
+
+    // the owner lets people with the link only view, then gives Gus more, then takes the file away
+    click(&mut a, "share-anyone");
+    click(&mut a, "share-anyone-view");
+    until(&mut a, &mut b, "viewing only", |_, b| b.app().read_only());
+    click(&mut a, "share-people");
+    let pick = |a: &mut Sim, row: f32| {
+        click(a, "share-access-Gus");
+        a.frame(vec![]);
+        let r = a.rect_of("share-access-Gus");
+        a.click(egui::Pos2::new(r.center().x, r.bottom() + 2.0 + 8.0 + 12.0 + row * 24.0));
+    };
+    pick(&mut a, 0.0);
+    until(&mut a, &mut b, "editing again", |_, b| !b.app().read_only());
+
+    // the same link again, from the home screen: no login, and this time as a prototype
+    b.shell.app.open_join(Some(format!("{link}/proto")));
+    until(&mut a, &mut b, "the prototype plays", |_, b| b.app().proto.present.is_some());
+    b.shell.app.proto.present = None;
+
+    pick(&mut a, 2.0);
+    until(&mut a, &mut b, "Gus is out", |_, b| !b.app().collab.team_file());
+
+    // sharing the original again leads back to the file everybody has
+    let shared = a.app().team.server_files();
+    click(&mut a, "share-back");
+    click(&mut a, "share-close");
+    assert!(!a.app().collab.share.open);
+    a.shell.app.open_library_file(&file.id);
+    click(&mut a, "collab-share");
+    a.shell.app.team.share.copied = None;
+    click(&mut a, "share-copy");
+    until(&mut a, &mut b, "the link again", |a, _| a.app().team.share.copied.is_some());
+    assert_eq!((a.app().team.server_files(), a.app().team.share.copied.as_ref()), (shared, Some(&link)));
     // no sessions on the home screen
     a.shell.app.go_home();
     a.frame(vec![]);
     assert!(a.try_rect_of("home-join").is_none());
+}
+
+#[test]
+fn invite_writes_a_mail_with_a_link_that_works_when_the_open_one_is_off() {
+    let (da, db) = (Tmp::new("mail"), Tmp::new("invited"));
+    let (mut a, mut b) = (da.app(), db.app());
+    let file = a.app().home.as_ref().unwrap().snap.files.first().expect("the sample file").clone();
+    a.shell.app.open_library_file(&file.id);
+    click(&mut a, "collab-share");
+    click(&mut a, "share-anyone");
+    click(&mut a, "share-anyone-off");
+    fill(&mut a, "share-emails", "ana");
+    click(&mut a, "share-invite");
+    a.frame(vec![]);
+    assert!(!a.app().collab.team_file() && a.app().team.share.mail.is_none(), "not an address");
+    fill(&mut a, "share-emails", "ana@example.com");
+    click(&mut a, "share-invite");
+    until(&mut a, &mut b, "the mail", |a, _| a.app().team.share.mail.is_some());
+    let mail = a.app().team.share.mail.clone().unwrap();
+    assert!(mail.starts_with("mailto:ana@example.com?subject="), "{mail}");
+    let at = mail.find("dunce%3A%2F%2Fteam").expect("the link");
+    let link = mail[at..].split("%0D").next().unwrap().replace("%3A", ":").replace("%2F", "/");
+    b.shell.app.open_join(Some(link));
+    b.frame(vec![]);
+    fill(&mut b, "team-name", "Ana");
+    fill(&mut b, "team-password", "correct horse");
+    click(&mut b, "team-login");
+    until(&mut a, &mut b, "Ana is in the file", |_, b| b.app().collab.team_file() && !b.app().read_only());
 }

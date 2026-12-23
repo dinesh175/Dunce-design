@@ -35,6 +35,9 @@ use std::{
 /// People connected at once, over all files (each open file is a connection of its own).
 const MAX_CONNECTIONS: usize = 200;
 
+/// Addresses in one invitation.
+const MAX_EMAILS: usize = 50;
+
 /// Whether a team was set up in `dir`.
 pub fn exists(dir: &Path) -> bool {
     dir.join("team.json").exists()
@@ -220,6 +223,7 @@ impl Server {
                 let member = self.book.by_token(&token).map(|m| m.id.clone()).ok_or("You are signed out of this team. Log in again.")?;
                 if let Some(id) = &file {
                     let f = self.book.files.iter().find(|f| &f.id == id).ok_or("This file was removed from the team.")?;
+                    self.book.access(&member, id).ok_or("You no longer have access to this file.")?;
                     if !self.rooms.contains_key(id) {
                         let room = Room::open(self.path(id), &f.name)?;
                         self.rooms.insert(id.clone(), room);
@@ -230,10 +234,31 @@ impl Server {
         }
     }
 
-    fn role(&self, member: &str) -> Role {
-        match self.book.member(member) {
-            Some(m) if !m.view_only => Role::Editor,
+    fn role(&self, member: &str, file: &str) -> Role {
+        match self.book.access(member, file) {
+            Some(Access::Edit) => Role::Editor,
             _ => Role::Viewer,
+        }
+    }
+
+    /// Who may do what changed: saves it, and applies it to everyone who is in a file.
+    fn rights_changed(&mut self) {
+        self.save_book();
+        let out: Vec<u32> = self.peers.iter().filter(|(_, p)| !self.allowed(p)).map(|(n, _)| *n).collect();
+        self.kick(|n, _| out.contains(&n));
+        for (net, p) in &self.peers {
+            let Some(f) = &p.file else { continue };
+            let role = self.role(&p.member, f);
+            if let Some(room) = self.rooms.get_mut(f) {
+                room.set_role(&self.host, *net, role);
+            }
+        }
+    }
+
+    fn allowed(&self, p: &Peer) -> bool {
+        match &p.file {
+            Some(f) => self.book.access(&p.member, f).is_some(),
+            None => self.book.member(&p.member).is_some(),
         }
     }
 
@@ -250,7 +275,7 @@ impl Server {
             },
             HostEvent::PeerJoined { peer, request, .. } => {
                 // removed between the check and now
-                let admitted = request.and_then(|r| self.pending.remove(&r)).filter(|a| self.book.member(&a.peer.member).is_some());
+                let admitted = request.and_then(|r| self.pending.remove(&r)).filter(|a| self.allowed(&a.peer));
                 let Some(a) = admitted else {
                     self.host.kick(peer);
                     return;
@@ -294,13 +319,15 @@ impl Server {
     }
 
     fn joined(&mut self, net: u32, a: Admission) {
-        let role = self.role(&a.peer.member);
         match &a.peer.file {
-            Some(f) => match self.rooms.get_mut(f) {
-                Some(room) => room.join(&self.host, net, role),
-                // closed in between: the guest dials again
-                None => return self.host.kick(net),
-            },
+            Some(f) => {
+                let role = self.role(&a.peer.member, f);
+                match self.rooms.get_mut(f) {
+                    Some(room) => room.join(&self.host, net, role),
+                    // closed in between: the guest dials again
+                    None => return self.host.kick(net),
+                }
+            }
             None => {
                 let you = self.book.member(&a.peer.member).map(|m| self.book.person(m, true));
                 if let Some(you) = you {
@@ -316,30 +343,51 @@ impl Server {
         let _ = self.host.send(net, encode(msg));
     }
 
-    /// Sends everyone looking at the team its current files and people.
+    /// Sends everyone looking at the team the files and people they may see.
     fn publish(&self) {
         let name = |id: &str| self.book.member(id).map(|m| m.name.clone());
         let files = self.book.files.iter().map(|f| {
             let mut here: Vec<String> = self.peers.values().filter(|p| p.file.as_deref() == Some(&f.id)).filter_map(|p| name(&p.member)).collect();
             here.sort();
             here.dedup();
-            FileInfo { id: f.id.clone(), name: f.name.clone(), kind: f.kind.clone(), modified: f.modified, here }
+            FileInfo {
+                id: f.id.clone(),
+                name: f.name.clone(),
+                kind: f.kind.clone(),
+                modified: f.modified,
+                here,
+                access: Access::View,
+                anyone: f.anyone,
+                code: f.code.clone(),
+                shared: self.book.shared(&f.id),
+                invited: self.book.invited(&f.id),
+            }
         });
         let mut files: Vec<FileInfo> = files.collect();
         files.sort_by_key(|f| std::cmp::Reverse(f.modified));
-        let people = self.book.members.iter().map(|m| self.book.person(m, self.peers.values().any(|p| p.member == m.id))).collect();
-        let msg = ToMember::State { files, people };
-        for (net, _) in self.peers.iter().filter(|(_, p)| p.file.is_none()) {
-            self.tell(*net, &msg);
+        let people: Vec<Person> = self.book.members.iter().map(|m| self.book.person(m, self.peers.values().any(|p| p.member == m.id))).collect();
+        for (net, p) in self.peers.iter().filter(|(_, p)| p.file.is_none()) {
+            let owner = self.book.member(&p.member).is_some_and(|m| m.owner);
+            let mine = files.iter().filter_map(|f| {
+                let access = self.book.access(&p.member, &f.id)?;
+                Some(FileInfo { access, invited: if owner { f.invited.clone() } else { vec![] }, ..f.clone() })
+            });
+            let mine: Vec<FileInfo> = mine.collect();
+            let guest = self.book.is_guest(&p.member);
+            // someone with a few files sees the team and whoever else has those files
+            let seen = |x: &&Person| !guest || !x.guest || x.id == p.member || mine.iter().any(|f| f.shared.iter().any(|s| s.person == x.id));
+            let people = people.iter().filter(seen).cloned().collect();
+            self.tell(*net, &ToMember::State { files: mine, people });
         }
     }
 
     fn command(&mut self, net: u32, member: &str, msg: ToTeam) -> Result<(), String> {
         let me = self.book.member(member).ok_or("You are no longer on this team.")?;
-        let (owner, editor) = (me.owner, !me.view_only);
+        let (owner, editor) = (me.owner, !me.view_only && !self.book.is_guest(member));
         let need = |ok: bool, why: &str| if ok { Ok(()) } else { Err(why.to_string()) };
         const OWNER: &str = "Only the owner of the team can do that.";
         const EDITOR: &str = "You can view this team's files but not change them.";
+        const GONE: &str = "That file is no longer there.";
         match msg {
             ToTeam::Create { name, doc } => {
                 need(editor, EDITOR)?;
@@ -352,27 +400,34 @@ impl Server {
                 let id = accounts::secret()[..16].to_string();
                 let json = doc.to_json().map_err(|e| e.to_string())?;
                 crate::save_atomic(&self.path(&id), json.as_bytes())?;
-                self.book.files.push(accounts::FileMeta { id: id.clone(), name: file_name(&name), kind: kind.into(), modified: dunce_library::now_ms() });
+                self.book.files.push(accounts::FileMeta {
+                    id: id.clone(),
+                    name: file_name(&name),
+                    kind: kind.into(),
+                    modified: dunce_library::now_ms(),
+                    anyone: None,
+                    code: String::new(),
+                });
                 self.save_book();
                 self.tell(net, &ToMember::Created { id });
             }
             ToTeam::RenameFile { id, name } => {
-                need(editor, EDITOR)?;
-                let f = self.book.files.iter_mut().find(|f| f.id == id).ok_or("That file is no longer there.")?;
+                need(self.book.access(member, &id) == Some(Access::Edit), EDITOR)?;
+                let f = self.book.files.iter_mut().find(|f| f.id == id).ok_or(GONE)?;
                 f.name = file_name(&name);
                 self.save_book();
             }
             ToTeam::RemoveFile { id } => {
                 need(owner, OWNER)?;
-                self.kick(|p| p.file.as_deref() == Some(&id));
+                self.kick(|_, p| p.file.as_deref() == Some(&id));
                 if let Some(mut room) = self.rooms.remove(&id) {
                     room.save()?;
                 }
                 let removed = self.dir.join("removed");
                 std::fs::create_dir_all(&removed).map_err(|e| e.to_string())?;
                 std::fs::rename(self.path(&id), removed.join(format!("{id}.dunce"))).map_err(|e| format!("cannot remove the file: {e}"))?;
-                self.book.files.retain(|f| f.id != id);
-                self.save_book();
+                self.book.remove_file(&id);
+                self.rights_changed();
             }
             ToTeam::Invite { view_only } => {
                 need(owner, OWNER)?;
@@ -383,28 +438,48 @@ impl Server {
             ToTeam::SetViewOnly { person, view_only } => {
                 need(owner, OWNER)?;
                 if self.book.set_view_only(&person, view_only) {
-                    self.save_book();
-                    let role = self.role(&person);
-                    for (net, p) in self.peers.iter().filter(|(_, p)| p.member == person) {
-                        if let Some(room) = p.file.as_ref().and_then(|f| self.rooms.get_mut(f)) {
-                            room.set_role(&self.host, *net, role);
-                        }
-                    }
+                    self.rights_changed();
                 }
             }
             ToTeam::RemovePerson { person } => {
                 need(owner, OWNER)?;
                 if self.book.remove(&person) {
-                    self.save_book();
-                    self.kick(|p| p.member == person);
+                    self.rights_changed();
                 }
+            }
+            ToTeam::SetAnyone { file, access } => {
+                need(owner, OWNER)?;
+                need(self.book.set_anyone(&file, access), GONE)?;
+                self.rights_changed();
+            }
+            ToTeam::InviteToFile { file, emails, access } => {
+                need(owner, OWNER)?;
+                need(self.book.files.iter().any(|f| f.id == file), GONE)?;
+                need((1..=MAX_EMAILS).contains(&emails.len()), "Invite between 1 and 50 people at a time.")?;
+                let code = self.book.invite_to_file(&file, emails.clone(), access);
+                self.save_book();
+                self.tell(net, &ToMember::InvitedToFile { file, emails, code });
+            }
+            ToTeam::CancelInvite { code } => {
+                need(owner, OWNER)?;
+                self.book.cancel_invite(&code);
+                self.save_book();
+            }
+            ToTeam::SetFileAccess { file, person, access } => {
+                need(owner, OWNER)?;
+                self.book.set_file_access(&person, &file, access);
+                self.rights_changed();
+            }
+            ToTeam::Redeem { code } => {
+                need(self.book.redeem(member, &code), "This link was turned off. Ask for a new one.")?;
+                self.rights_changed();
             }
         }
         Ok(())
     }
 
-    fn kick(&mut self, which: impl Fn(&Peer) -> bool) {
-        let nets: Vec<u32> = self.peers.iter().filter(|(_, p)| which(p)).map(|(n, _)| *n).collect();
+    fn kick(&mut self, which: impl Fn(u32, &Peer) -> bool) {
+        let nets: Vec<u32> = self.peers.iter().filter(|(n, p)| which(**n, p)).map(|(n, _)| *n).collect();
         for net in nets {
             self.host.kick(net);
             if let Some(room) = self.peers.remove(&net).and_then(|p| p.file).and_then(|f| self.rooms.get_mut(&f)) {

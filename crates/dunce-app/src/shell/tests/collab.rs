@@ -23,7 +23,7 @@ fn shared() -> (Sim, Net) {
 }
 
 #[test]
-fn idle_editor_has_a_share_button_that_offers_a_team() {
+fn idle_editor_has_a_share_button_that_opens_the_dialog() {
     let mut s = Sim::new();
     let share = s.rect_of("collab-share");
     assert!(share.width() > 30.0 && share.right() <= s.rect_of("present-button").left(), "Share sits left of Present");
@@ -31,7 +31,11 @@ fn idle_editor_has_a_share_button_that_offers_a_team() {
     s.frame(vec![]);
     s.frame(vec![]);
     assert!(s.app().collab.share.open);
-    s.rect_of("share-team");
+    for name in ["share-copy", "share-emails", "share-invite", "share-anyone", "share-people", "share-dev", "share-proto"] {
+        s.rect_of(name);
+    }
+    s.key(Key::Escape);
+    assert!(!s.app().collab.share.open);
 }
 
 #[test]
