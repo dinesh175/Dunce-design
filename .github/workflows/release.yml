@@ -102,11 +102,11 @@ jobs:
           if-no-files-found: error
 
   # One job builds both Apple architectures and packages a universal Dunce Design.app
-  # (.dmg for people, .tar.gz for scripts). macos-13 runners are retired, so the
-  # Intel half is cross-compiled on the arm64 runner.
+  # (.dmg for people, .tar.gz for scripts and in-app updates). It runs on an Intel
+  # machine, because GitHub's arm64 ones can be unavailable for a long time.
   macos:
     name: Build macOS universal app
-    runs-on: macos-15
+    runs-on: macos-15-intel
     steps:
       - uses: actions/checkout@v4
 
@@ -137,7 +137,7 @@ jobs:
 
       - name: Check the stamped version
         if: github.ref_type == 'tag'
-        run: test "$(target/aarch64-apple-darwin/release/dunce --version)" = "dunce ${DUNCE_VERSION}"
+        run: test "$(target/x86_64-apple-darwin/release/dunce --version)" = "dunce ${DUNCE_VERSION}"
 
       - name: Package Dunce Design.app (.dmg and .tar.gz)
         run: scripts/package-macos.sh "${{ steps.version.outputs.version }}"

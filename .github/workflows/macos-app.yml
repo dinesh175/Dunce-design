@@ -10,7 +10,7 @@ on:
         default: "0.1.0"
       runner:
         description: GitHub machine to build on, when the usual one is not available
-        default: macos-15
+        default: macos-15-intel
 
 env:
   RUST_VERSION: "1.93.1"
