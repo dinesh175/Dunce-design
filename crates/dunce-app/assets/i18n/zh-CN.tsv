@@ -37,7 +37,6 @@ Export selection as PNG…	将所选内容导出为 PNG…
 Export current slide as PDF…	将当前幻灯片导出为 PDF…
 Export all slides as PDF…	将所有幻灯片导出为 PDF…
 Share…	分享…
-Join session…	加入协作会话…
 
 # ---- Edit
 Undo	撤销
@@ -345,7 +344,6 @@ New project	新建项目
 No projects yet	还没有项目
 Trash	废纸篓
 Empty trash	清空废纸篓
-Join session	加入会话
 Import…	导入…
 List view	列表视图
 Grid view	网格视图
@@ -577,3 +575,17 @@ Remove	移除
 Copy link	复制链接
 This person can	此人可以
 Send this link to one person. They open it in Dunce Design, choose a password, and are in. Make a new link for the next person.	将此链接发送给一个人。对方在 Dunce Design 中打开并设置密码即可加入。邀请下一位时请生成新链接。
+This file is now in the team. The original stays in your files	此文件已在团队中。原文件保留在您的文件中
+Work on this file together. Your computer becomes the server of your team, and people you invite log in once and see the team's files. It works while Dunce Design is open here.	一起编辑此文件。您的电脑将成为团队的服务器，受邀者只需登录一次即可看到团队文件。Dunce Design 在此处打开时可用。
+Put this file in your team. Everyone there sees it in their list and can work in it with you.	将此文件放入团队。团队中的每个人都能在列表中看到它，并与您一起编辑。
+You can view this team's files but not add any. Ask the owner to let you edit.	您可以查看此团队的文件，但不能添加。请让所有者允许您编辑。
+The team cannot be reached right now.	目前无法连接到团队。
+Sharing…	正在分享…
+Start a team and share	创建团队并分享
+Everyone in {} can open this file.	{} 中的每个人都可以打开此文件。
+The owner of the team invites people.	由团队所有者邀请成员。
+Invite someone who can	邀请的人可以
+Copy invite link	复制邀请链接
+This link is for one person. Make a new one for the next.	此链接仅供一人使用。邀请下一位时请生成新链接。
+New link for another person	为其他人生成新链接
+Create invite link	创建邀请链接

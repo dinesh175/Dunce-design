@@ -10,7 +10,7 @@
 mod login;
 mod ui;
 
-pub use ui::show;
+pub use ui::{share_body, show};
 
 use crate::app::App;
 use crate::collab::link::{self, GuestEv, GuestLink, NetGuest, Redial};
@@ -90,6 +90,8 @@ pub struct TeamState {
     invite: Option<String>,
     /// Open the file being created once it is there.
     open_created: bool,
+    /// The file that was open when Share started the team: goes in once the team is on.
+    to_share: Option<Document>,
     draining: Vec<Drain>,
     /// Asked for on the Team screen.
     todo: Vec<ui::Do>,
@@ -219,7 +221,10 @@ pub fn pump(app: &mut App, ctx: &Context) {
                 app.team.account = Some(Account { ticket: s.local_ticket(), token: s.owner_token().to_string() });
                 app.team.server = Some(s);
             }
-            Err(e) => app.team.forms.error = Some(e),
+            Err(e) => {
+                app.team.to_share = None;
+                app.team.forms.error = Some(e);
+            }
         }
     }
     drain(&mut app.team.draining);
@@ -362,10 +367,18 @@ fn member_msg(app: &mut App, msg: ToMember) {
             }
             t.files = files;
             t.people = people;
+            if t.can_add() {
+                if let Some(doc) = t.to_share.take() {
+                    app.create_team_file(&doc.name, &doc, true);
+                }
+            }
         }
         ToMember::Created { id } => {
             if std::mem::take(&mut app.team.open_created) {
                 app.open_team_file(&id);
+                if app.collab.share.open {
+                    app.show_toast("This file is now in the team. The original stays in your files", false);
+                }
             } else {
                 app.show_toast("Added to the team", false);
             }
@@ -526,6 +539,19 @@ impl App {
                 self.team.tell(&ToTeam::Create { name: name.to_string(), doc });
             }
             Err(e) => self.show_toast(format!("Cannot read the file: {e}"), true),
+        }
+    }
+
+    /// Share: puts a copy of the open file into the team and carries on in that one. Starts the team
+    /// first when there is none.
+    fn share_open_file(&mut self) {
+        crate::decks::ui::flush_notes(self);
+        let doc = self.doc.clone();
+        if self.team.can_add() {
+            self.create_team_file(&doc.name, &doc, true);
+        } else if self.team.account.is_none() {
+            self.team.to_share = Some(doc);
+            ui::run(self, ui::Do::Start);
         }
     }
 

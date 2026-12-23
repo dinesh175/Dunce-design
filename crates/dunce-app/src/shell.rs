@@ -788,7 +788,7 @@ impl eframe::App for Shell {
 
 impl Shell {
     /// Links and files handed over by a second launch or the OS (see `instance.rs`): a link
-    /// opens Join session prefilled, a file opens like the CLI path argument, and the window
+    /// opens the join dialog prefilled, a file opens like the CLI path argument, and the window
     /// comes to the front.
     fn handle_opens(&mut self, ctx: &Context) {
         let opens = crate::instance::take();

@@ -23,7 +23,7 @@ fn shared() -> (Sim, Net) {
 }
 
 #[test]
-fn idle_editor_has_a_share_button_that_opens_the_start_popover() {
+fn idle_editor_has_a_share_button_that_offers_a_team() {
     let mut s = Sim::new();
     let share = s.rect_of("collab-share");
     assert!(share.width() > 30.0 && share.right() <= s.rect_of("present-button").left(), "Share sits left of Present");
@@ -31,14 +31,7 @@ fn idle_editor_has_a_share_button_that_opens_the_start_popover() {
     s.frame(vec![]);
     s.frame(vec![]);
     assert!(s.app().collab.share.open);
-    for name in ["collab-password", "collab-access", "collab-approval", "collab-start"] {
-        s.rect_of(name);
-    }
-    // choosing view only and approval is remembered for the start
-    let access = s.rect_of("collab-access");
-    s.click(egui::pos2(access.right() - 20.0, access.center().y));
-    click_named(&mut s, "collab-approval");
-    assert!(s.app().collab.share.view_only && s.app().collab.share.approval);
+    s.rect_of("share-team");
 }
 
 #[test]
@@ -127,14 +120,6 @@ fn the_join_dialog_explains_a_bad_link_and_keeps_the_name() {
 fn a_link_from_the_command_line_fills_the_join_dialog() {
     let s = Sim::with(Options { join: Some("dunce://join/abc".into()), ..Default::default() });
     assert_eq!(s.app().collab.join.as_ref().map(|j| j.link.as_str()), Some("dunce://join/abc"));
-}
-
-#[test]
-fn the_home_screen_and_file_menu_offer_join_session() {
-    let mut s = Sim::new();
-    crate::panels::menus::run(&mut s.shell.app, &s.ctx.clone(), crate::panels::menus::Action::JoinSession);
-    s.frame(vec![]);
-    assert!(s.app().collab.join.is_some());
 }
 
 #[test]

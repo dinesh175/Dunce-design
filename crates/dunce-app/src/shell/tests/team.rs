@@ -102,7 +102,7 @@ fn an_invited_person_logs_in_once_and_works_in_the_same_file() {
 
     // Ana draws and leaves in the same moment: no question asked, nothing lost
     draw(&mut b, 500.0);
-    click(&mut b, "collab-share");
+    b.shell.app.go_home();
     assert!(b.app().home.is_some() && b.app().dialog.is_none());
     until(&mut a, &mut b, "the last drawing arrives", |a, _| a.count() == before + 3);
 
@@ -167,4 +167,27 @@ fn a_library_file_can_be_shared_and_the_team_turned_off() {
     a.frame(vec![]);
     a.rect_of("team-start");
     assert!(!a.app().team.can_add());
+}
+
+#[test]
+fn share_in_an_open_file_starts_the_team_and_makes_an_invite_link() {
+    let (da, db) = (Tmp::new("open"), Tmp::new("idle"));
+    let (mut a, mut b) = (da.app(), db.app());
+    let file = a.app().home.as_ref().unwrap().snap.files.first().expect("the sample file").clone();
+    a.shell.app.open_library_file(&file.id);
+    let layers = a.count();
+    click(&mut a, "collab-share");
+    click(&mut a, "share-team");
+    until(&mut a, &mut b, "the file is open in the team", |a, _| a.app().collab.team_file());
+    assert_eq!((a.count(), a.app().doc.name.as_str()), (layers, file.name.as_str()));
+    // still in Share: the next step is right there
+    click(&mut a, "share-invite");
+    until(&mut a, &mut b, "a link", |a, _| a.app().team.invite_link().is_some());
+    click(&mut a, "share-copy");
+    // the file it was made from is untouched
+    assert!(a.app().lib.as_ref().unwrap().file(&file.id).is_ok());
+    // no sessions on the home screen
+    a.shell.app.go_home();
+    a.frame(vec![]);
+    assert!(a.try_rect_of("home-join").is_none());
 }

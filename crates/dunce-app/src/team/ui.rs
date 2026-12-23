@@ -25,6 +25,8 @@ pub enum Do {
     Rename(String, String),
     RemoveFile(String, String),
     Invite(bool),
+    /// The open file goes into the team.
+    ShareOpen,
     SetViewOnly(String, bool),
     RemovePerson(String, String),
     /// The owner turns the team off, anyone else signs out.
@@ -54,6 +56,7 @@ pub fn run(app: &mut App, what: Do) {
             &["Nobody will be able to open it any more. A copy stays in the team's folder on this computer."],
             "Remove",
         ),
+        Do::ShareOpen => app.share_open_file(),
         Do::Invite(view_only) => app.team.tell(&ToTeam::Invite { view_only }),
         Do::SetViewOnly(person, view_only) => app.team.tell(&ToTeam::SetViewOnly { person, view_only }),
         Do::RemovePerson(id, name) => danger(
@@ -342,6 +345,82 @@ fn members(app: &mut App, h: &mut Home, ui: &mut Ui, rect: Rect) {
 fn heading(p: &Painter, x: f32, y: &mut f32, text: &str) {
     p.text(Pos2::new(x, *y + 12.0), Align2::LEFT_CENTER, text, theme::font_body_strong(), theme::TEXT_SECONDARY);
     *y += 36.0;
+}
+
+/// The Share popover of the editor.
+pub fn share_body(app: &mut App, ui: &mut Ui, p: &Painter, x0: f32, w: f32, y: &mut f32) {
+    let wide = |y: &mut f32| {
+        let r = Rect::from_min_size(Pos2::new(x0, *y), Vec2::new(w, 32.0));
+        *y += 40.0;
+        r
+    };
+    let none = app.team.account.is_none();
+    if !app.collab.team_file() {
+        let busy = app.team.starting.is_some() || app.team.to_share.is_some() || app.team.open_created;
+        let (text, can) = if none {
+            ("Work on this file together. Your computer becomes the server of your team, and people you invite log in once and see the team's files. It works while Dunce Design is open here.", true)
+        } else if app.team.can_add() {
+            ("Put this file in your team. Everyone there sees it in their list and can work in it with you.", true)
+        } else if app.team.online() {
+            ("You can view this team's files but not add any. Ask the owner to let you edit.", false)
+        } else {
+            ("The team cannot be reached right now.", false)
+        };
+        paragraph(p, x0, y, w, tr(text));
+        let label = match (busy, none) {
+            (true, _) => "Sharing\u{2026}",
+            (_, true) => "Start a team and share",
+            _ => "Share with team",
+        };
+        let r = wide(y);
+        if button(ui, r, "share-team", tr(label), true, can && !busy).clicked() && can && !busy {
+            app.team.todo.push(Do::ShareOpen);
+            ui.ctx().request_repaint();
+        }
+        widgets::record(ui, "share-team", r);
+        if let Some(e) = &app.team.forms.error {
+            let g = p.layout(e.clone(), theme::font_small(), theme::DANGER, w);
+            let h = g.size().y;
+            p.galley(Pos2::new(x0, *y), g, theme::DANGER);
+            *y += h + 8.0;
+        }
+        return;
+    }
+    paragraph(p, x0, y, w, &crate::i18n::trf("Everyone in {} can open this file.", &[&app.team.team]));
+    let names: Vec<&str> = app.team.people.iter().map(|m| m.name.as_str()).collect();
+    paragraph(p, x0, y, w, &names.join(", "));
+    if !app.team.owner() {
+        paragraph(p, x0, y, w, tr("The owner of the team invites people."));
+        return;
+    }
+    label(p, x0, *y, tr("Invite someone who can"));
+    *y += 20.0;
+    let seg = Rect::from_min_size(Pos2::new(x0, *y), Vec2::new(w, 28.0));
+    let was = app.team.forms.invite_view_only;
+    let mut again = false;
+    if let Some(i) = segmented(ui, seg, "share-access", &[tr("Edit"), tr("View only")], usize::from(was)) {
+        again = (i == 1) != was && app.team.invite.is_some();
+        app.team.forms.invite_view_only = i == 1;
+    }
+    widgets::record(ui, "share-access", seg);
+    *y += 36.0;
+    if let Some(link) = app.team.invite.clone() {
+        let r = wide(y);
+        if button(ui, r, "share-copy", tr("Copy invite link"), true, true).clicked() {
+            ui.ctx().copy_text(link);
+            app.show_toast("Link copied", false);
+        }
+        widgets::record(ui, "share-copy", r);
+        paragraph(p, x0, y, w, tr("This link is for one person. Make a new one for the next."));
+    }
+    let r = wide(y);
+    let (text, primary) = if app.team.invite.is_some() { ("New link for another person", false) } else { ("Create invite link", true) };
+    let online = app.team.online();
+    if (button(ui, r, "share-invite", tr(text), primary, online).clicked() || again) && online {
+        app.team.todo.push(Do::Invite(app.team.forms.invite_view_only));
+        ui.ctx().request_repaint();
+    }
+    widgets::record(ui, "share-invite", r);
 }
 
 /// The link to send to one person.

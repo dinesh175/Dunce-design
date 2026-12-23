@@ -8,12 +8,14 @@ with no account and no server to run.
 1. The host opens a file and clicks **Share**. Dunce Design shows a link
    `dunce://join/<ticket>` and, optionally, a password. The host picks whether guests can
    edit or only view, and whether each joiner needs approval.
-2. A guest clicks the link (or pastes it into **Join session** on the home screen), enters a
+2. A guest clicks the link, enters a
    name and the password, and the file opens with everyone's cursors on it.
 3. The session lasts while the host keeps the file open. When it ends, guests keep a local
    copy they can save.
 
 ## Teams
+
+Teams are how people work together in the desktop app: **Share** in an open file puts it in the team (starting one if needed) and makes an invite link. The one-off sessions described in the rest of this document are the machinery underneath; the app no longer offers to start one, and still opens `dunce://join/` links.
 
 A session ends when the host closes the file. A team stays: one person's computer is the server, and the people they invited log in and work on the team's files, with no session to join.
 

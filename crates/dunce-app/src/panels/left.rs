@@ -312,6 +312,13 @@ fn file_header(app: &mut App, ui: &mut Ui, inner: Rect, y: f32) {
     if app.lib_file.is_some() {
         let text = if app.autosave.pending() { "Saving\u{2026}" } else { "All changes saved" };
         p.text(Pos2::new(x0, sub_y), Align2::LEFT_CENTER, text, theme::font_body(), theme::TEXT_SECONDARY);
+    } else if let Some(g) = app.collab.guest.as_ref().filter(|g| g.team && g.ended.is_none()) {
+        let text = match (g.live(), g.sess.has_pending()) {
+            (false, _) => "Reconnecting\u{2026}",
+            (_, true) => "Saving\u{2026}",
+            _ => "Saved in the team",
+        };
+        p.text(Pos2::new(x0, sub_y), Align2::LEFT_CENTER, crate::i18n::tr(text), theme::font_body(), theme::TEXT_SECONDARY);
     } else if app.lib.is_some() {
         let label = "Save to library";
         let w = widgets::text_width(&p, label, &theme::font_body());

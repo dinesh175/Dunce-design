@@ -18,6 +18,7 @@ impl TeamState {
 pub fn pump(_app: &mut App, _ctx: &Context) {}
 pub fn show(_app: &mut App, _h: &mut Home, _ui: &mut Ui, _rect: Rect, _acts: &mut Vec<Act>) {}
 pub fn preset(_app: &mut App, _panel: &str) {}
+pub fn share_body(_app: &mut App, _ui: &mut Ui, _p: &egui::Painter, _x0: f32, _w: f32, _y: &mut f32) {}
 pub fn finish_dialog(_app: &mut App, _d: &Dialog) -> bool {
     false
 }

@@ -32,7 +32,7 @@ const AVATAR_STEP: f32 = 18.0;
 const POP_W: f32 = 320.0;
 
 impl App {
-    /// File → Join session…, the home screen button and `dunce://` links.
+    /// `dunce://` links.
     pub fn open_join(&mut self, link: Option<String>) {
         if let Some(l) = link.as_deref().filter(|l| crate::team::is_link(l)) {
             self.open_team_link(l);
@@ -91,7 +91,8 @@ fn avatar(p: &Painter, c: Pos2, peer: u32, name: &str, ring: bool) {
 
 /// Avatars and the Share (or Leave) button, right-aligned in `row` (a 32px high strip).
 pub fn topbar(app: &mut App, ui: &mut Ui, row: Rect) {
-    let guest = app.collab.is_guest();
+    // a file of the team has the same Share button as any other
+    let guest = app.collab.is_guest() && !app.collab.team_file();
     if app.collab.joining.is_some() {
         return;
     }
@@ -116,9 +117,7 @@ pub fn topbar(app: &mut App, ui: &mut Ui, row: Rect) {
     }
     widgets::record(ui, "collab-share", br);
     if resp.clicked() {
-        if guest && app.collab.team_file() {
-            app.go_home();
-        } else if guest {
+        if guest {
             app.leave_session();
         } else {
             app.collab.share.open = !app.collab.share.open;
@@ -230,7 +229,10 @@ pub fn share_popover(app: &mut App, ctx: &Context) {
     if !app.collab.share.open || app.home.is_some() {
         return;
     }
-    if app.collab.is_guest() || app.collab.joining.is_some() {
+    if app.collab.joining.is_some() {
+        return;
+    }
+    if app.collab.is_guest() && !app.collab.team_file() {
         app.collab.share.open = false;
         return;
     }
@@ -255,6 +257,8 @@ pub fn share_popover(app: &mut App, ctx: &Context) {
         y += 32.0;
         if app.collab.hosting() {
             hosting_body(app, ui, &p, x0, w, &mut y);
+        } else if crate::team::AVAILABLE {
+            crate::team::share_body(app, ui, &p, x0, w, &mut y);
         } else {
             idle_body(app, ui, ctx, &p, x0, w, &mut y);
         }

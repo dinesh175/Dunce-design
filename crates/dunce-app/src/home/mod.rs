@@ -243,8 +243,6 @@ pub enum Act {
     NewFile,
     NewBoard,
     Import,
-    /// Opens the Join session dialog.
-    JoinSession,
     EditProfile,
     /// Puts a copy of a file into the team.
     ShareToTeam(String),
@@ -457,7 +455,6 @@ pub fn apply(app: &mut App, act: Act) {
             };
             app.new_library_board(target);
         }
-        Act::JoinSession => app.open_join(None),
         Act::ShareToTeam(id) => {
             app.share_to_team(&id);
             changed = false;
