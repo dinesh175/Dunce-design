@@ -13,8 +13,6 @@ on:
 env:
   RUST_VERSION: "1.93.1"
   CARGO_TERM_COLOR: always
-  # older than every release
-  DUNCE_VERSION: "0.1.0"
 
 permissions:
   contents: read
@@ -37,32 +35,31 @@ jobs:
             libfontconfig1-dev
       - run: CARGO_PROFILE_DEV_DEBUG=0 cargo test --locked -p dunce-server --test team -- --ignored --nocapture
 
+  old:
+    name: Old version
+    if: inputs.update
+    uses: ./.github/workflows/mac-build.yml
+    with:
+      # older than every release
+      version: "0.1.0"
+      stamp: true
+
   macos:
     name: Update an old Mac app
-    if: inputs.update
+    needs: old
     runs-on: macos-15-intel
-    timeout-minutes: 90
+    timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
-
-      - uses: dtolnay/rust-toolchain@master
+      - uses: actions/download-artifact@v4
         with:
-          toolchain: ${{ env.RUST_VERSION }}
-          targets: aarch64-apple-darwin,x86_64-apple-darwin
+          name: dunce-macos-universal
+          path: dist
 
-      - uses: Swatinem/rust-cache@v2
-        with:
-          key: release-macos-universal
-
-      - name: Build and install the old version
+      - name: Install the old version
         run: |
-          for t in aarch64-apple-darwin x86_64-apple-darwin; do
-            cargo build --release --locked --target "$t" -p dunce-app -p dunce-diff -p dunce-mcp
-          done
-          scripts/package-macos.sh "$DUNCE_VERSION"
           mkdir old
-          tar -xzf "dist/dunce-$DUNCE_VERSION-macos-universal.tar.gz" -C old
-          cp -R "old/dunce-$DUNCE_VERSION-macos-universal/Dunce Design.app" /Applications/
+          tar -xzf dist/dunce-0.1.0-macos-universal.tar.gz -C old
+          cp -R "old/dunce-0.1.0-macos-universal/Dunce Design.app" /Applications/
 
       - name: Let it update itself
         run: |
@@ -75,5 +72,5 @@ jobs:
           done
           now=$("$bin" --version)
           echo "$now"
-          test "$now" != "dunce $DUNCE_VERSION"
+          test "$now" != "dunce 0.1.0"
           pgrep -fl "Dunce Design.app/Contents/MacOS/dunce"

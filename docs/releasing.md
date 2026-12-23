@@ -22,7 +22,7 @@ Releases are tag-driven. Pushing a tag `vX.Y.Z` runs `.github/workflows/release.
 |---|---|---|
 | `build` `x86_64-pc-windows-msvc` | `windows-latest` | `dunce-<version>-<target>.zip` (the exe has the icon and version info embedded by `crates/dunce-app/build.rs`) |
 | `build` `x86_64-unknown-linux-gnu` | `ubuntu-latest` | `dunce-<version>-<target>.tar.gz` (adds `dunce.desktop`, `icons/`, `install.sh`) |
-| `macos` | `macos-15-intel` (builds both architectures) | `dunce-<version>-macos.dmg` and `dunce-<version>-macos-universal.tar.gz` |
+| `macos` (`mac-build.yml`) | two `macos-15-intel`, one per architecture, then one that joins them | `dunce-<version>-macos.dmg` and `dunce-<version>-macos-universal.tar.gz` |
 
 The Windows and Linux archives hold `dunce`, `dunce-diff`, `LICENSE-MIT`, `LICENSE-APACHE` and `README.md`. They are packaged by `scripts/package.sh <target> <version>`, which you can run locally after a release build.
 

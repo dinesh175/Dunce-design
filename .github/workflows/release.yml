@@ -101,55 +101,13 @@ jobs:
             dist/*.sha256
           if-no-files-found: error
 
-  # One job builds both Apple architectures and packages a universal Dunce Design.app
-  # (.dmg for people, .tar.gz for scripts and in-app updates). It runs on an Intel
-  # machine, because GitHub's arm64 ones can be unavailable for a long time.
+  # A universal Dunce Design.app (.dmg for people, .tar.gz for scripts and in-app updates).
   macos:
-    name: Build macOS universal app
-    runs-on: macos-15-intel
-    steps:
-      - uses: actions/checkout@v4
-
-      - uses: dtolnay/rust-toolchain@master
-        with:
-          toolchain: ${{ env.RUST_VERSION }}
-          targets: aarch64-apple-darwin,x86_64-apple-darwin
-
-      - uses: Swatinem/rust-cache@v2
-        with:
-          key: release-macos-universal
-
-      - name: Resolve version
-        id: version
-        run: |
-          if [ "${GITHUB_REF_TYPE}" = tag ]; then
-            echo "DUNCE_VERSION=${GITHUB_REF_NAME#v}" >> "$GITHUB_ENV"
-            echo "version=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
-          else
-            echo "version=0.0.0-dev.${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
-          fi
-
-      - name: Build both architectures
-        run: |
-          for t in aarch64-apple-darwin x86_64-apple-darwin; do
-            cargo build --release --locked --target "$t" -p dunce-app -p dunce-diff -p dunce-mcp
-          done
-
-      - name: Check the stamped version
-        if: github.ref_type == 'tag'
-        run: test "$(target/x86_64-apple-darwin/release/dunce --version)" = "dunce ${DUNCE_VERSION}"
-
-      - name: Package Dunce Design.app (.dmg and .tar.gz)
-        run: scripts/package-macos.sh "${{ steps.version.outputs.version }}"
-
-      - uses: actions/upload-artifact@v4
-        with:
-          name: dunce-macos-universal
-          path: |
-            dist/*.dmg
-            dist/*.tar.gz
-            dist/*.sha256
-          if-no-files-found: error
+    name: Mac
+    uses: ./.github/workflows/mac-build.yml
+    with:
+      version: ${{ github.ref_type == 'tag' && github.ref_name || '0.0.0' }}
+      stamp: ${{ github.ref_type == 'tag' }}
 
   release:
     name: Publish release
@@ -162,6 +120,7 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with:
+          pattern: dunce-*
           path: dist
           merge-multiple: true
 

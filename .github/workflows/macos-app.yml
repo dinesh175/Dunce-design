@@ -1,75 +1,27 @@
 name: macOS app
 
-# Builds only the Mac app, by hand from the Actions tab. It installs the app from the finished
-# disk image and opens it before uploading, so a build that cannot start is never handed out.
+# The Mac app of main: on every change to the code, which also keeps the caches warm for releases, or by
+# hand from the Actions tab.
 on:
+  push:
+    branches: [main]
+    paths: ["crates/**", "Cargo.*", "scripts/package-macos.sh", "packaging/macos/**", ".github/workflows/mac*.yml"]
   workflow_dispatch:
     inputs:
-      version:
-        description: Version shown by macOS
-        default: "0.1.0"
       runner:
-        description: GitHub machine to build on, when the usual one is not available
+        description: GitHub machine to build on
         default: macos-15-intel
-
-env:
-  RUST_VERSION: "1.93.1"
-  CARGO_TERM_COLOR: always
 
 permissions:
   contents: read
 
+concurrency:
+  group: macos-app
+  cancel-in-progress: false
+
 jobs:
-  macos:
-    name: Build and open the Mac app
-    runs-on: ${{ inputs.runner }}
-    timeout-minutes: 90
-    env:
-      APP_VERSION: ${{ inputs.version }}
-    steps:
-      - uses: actions/checkout@v4
-
-      - uses: dtolnay/rust-toolchain@master
-        with:
-          toolchain: ${{ env.RUST_VERSION }}
-          targets: aarch64-apple-darwin,x86_64-apple-darwin
-
-      - uses: Swatinem/rust-cache@v2
-        with:
-          key: release-macos-universal
-
-      - name: Build both architectures
-        run: |
-          for t in aarch64-apple-darwin x86_64-apple-darwin; do
-            cargo build --release --locked --target "$t" -p dunce-app -p dunce-diff -p dunce-mcp
-          done
-
-      - name: Package Dunce Design.app
-        run: scripts/package-macos.sh "$APP_VERSION"
-
-      - name: Install from the disk image and open it
-        run: |
-          mkdir -p check
-          hdiutil attach "dist/Dunce-Design-$APP_VERSION-macos.dmg" -mountpoint /tmp/dunce-design -nobrowse
-          cp -R "/tmp/dunce-design/Dunce Design.app" /Applications/
-          hdiutil detach /tmp/dunce-design
-          bin="/Applications/Dunce Design.app/Contents/MacOS/dunce"
-          "$bin" --version
-          "$bin" --home --screenshot check/home.png
-          open "/Applications/Dunce Design.app"
-          sleep 20
-          screencapture -x check/desktop.png || true
-          pgrep -fl "Dunce Design.app/Contents/MacOS/dunce"
-
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: check
-          path: check
-          if-no-files-found: ignore
-
-      - uses: actions/upload-artifact@v4
-        with:
-          name: Dunce-Design-macos
-          path: dist/*.dmg
-          if-no-files-found: error
+  mac:
+    uses: ./.github/workflows/mac-build.yml
+    with:
+      version: "0.0.0"
+      runner: ${{ inputs.runner || 'macos-15-intel' }}

@@ -1,0 +1,109 @@
+name: Mac build
+
+# Used by the workflows that need the Mac app: each architecture is compiled on its own machine, at the
+# same time, and the last job joins them. The result is the artifact `dunce-macos-universal`.
+on:
+  workflow_call:
+    inputs:
+      version:
+        description: With or without a leading v
+        type: string
+        required: true
+      stamp:
+        description: Compile the version in, which makes the app look for updates
+        type: boolean
+        default: false
+      runner:
+        description: Intel machines are slower, but GitHub's arm64 ones can be unavailable for a long time
+        type: string
+        default: macos-15-intel
+
+env:
+  RUST_VERSION: "1.93.1"
+  CARGO_TERM_COLOR: always
+  VERSION: ${{ inputs.version }}
+  STAMP: ${{ inputs.stamp }}
+
+permissions:
+  contents: read
+
+jobs:
+  compile:
+    name: Compile ${{ matrix.arch }}
+    runs-on: ${{ inputs.runner }}
+    timeout-minutes: 90
+    strategy:
+      matrix:
+        arch: [aarch64, x86_64]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: ${{ env.RUST_VERSION }}
+          targets: ${{ matrix.arch }}-apple-darwin
+
+      # filled by builds on main; tags can read it
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: mac-${{ matrix.arch }}
+
+      - name: Compile
+        run: |
+          if [ "$STAMP" = true ]; then export DUNCE_VERSION="${VERSION#v}"; fi
+          cargo build --release --locked --target ${{ matrix.arch }}-apple-darwin -p dunce-app -p dunce-diff -p dunce-mcp
+          mkdir -p out
+          cp target/${{ matrix.arch }}-apple-darwin/release/{dunce,dunce-diff,dunce-mcp} out/
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mac-${{ matrix.arch }}
+          path: out
+          retention-days: 1
+
+  package:
+    name: Package Dunce Design.app
+    needs: compile
+    runs-on: ${{ inputs.runner }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: mac-*
+          path: bin
+
+      - name: Package Dunce Design.app (.dmg and .tar.gz)
+        run: scripts/package-macos.sh "$VERSION" bin/mac-aarch64 bin/mac-x86_64
+
+      - name: Install from the disk image and open it
+        run: |
+          mkdir -p check
+          hdiutil attach "dist/Dunce-Design-${VERSION#v}-macos.dmg" -mountpoint /tmp/dunce-design -nobrowse
+          cp -R "/tmp/dunce-design/Dunce Design.app" /Applications/
+          hdiutil detach /tmp/dunce-design
+          bin="/Applications/Dunce Design.app/Contents/MacOS/dunce"
+          "$bin" --version
+          if [ "$STAMP" = true ]; then test "$("$bin" --version)" = "dunce ${VERSION#v}"; fi
+          "$bin" --home --screenshot check/home.png
+          open "/Applications/Dunce Design.app"
+          sleep 20
+          screencapture -x check/desktop.png || true
+          pgrep -fl "Dunce Design.app/Contents/MacOS/dunce"
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: check
+          path: check
+          if-no-files-found: ignore
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dunce-macos-universal
+          path: |
+            dist/*.dmg
+            dist/*.tar.gz
+            dist/*.sha256
+          if-no-files-found: error
