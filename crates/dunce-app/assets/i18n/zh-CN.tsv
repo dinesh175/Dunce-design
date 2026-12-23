@@ -615,3 +615,15 @@ People can open the file while Dunce Design is open on this computer.	当 Dunce 
 You are logged in to {} and cannot add files there. Log out under Team to share your own files.	您已登录 {}，但无法在那里添加文件。请在“团队”中退出登录，再分享您自己的文件。
 With no access, links you already sent stop working and only people you invite can open the file.	选择“无法访问”后，已发送的链接将失效，只有您邀请的人可以打开此文件。
 {} more. See everyone under Team on the home screen.	还有 {} 人。在主屏幕的“团队”中查看所有人。
+You can only view this file.	您只能查看此文件。
+Ask to edit	申请编辑
+You asked to edit. The owner has to allow it.	您已申请编辑，需要所有者允许。
+Asked	已申请
+You no longer have access to this file.	您已无法访问此文件。
+The owner was asked to let you edit	已请求所有者允许您编辑
+The owner did not let you edit {}	所有者未允许您编辑 {}
+You can edit this file now	您现在可以编辑此文件
+{} asks to edit {}	{} 申请编辑 {}
+{} asks to edit the team's files	{} 申请编辑团队文件
+Allow	允许
+Refuse	拒绝

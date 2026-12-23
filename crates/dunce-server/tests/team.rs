@@ -279,6 +279,13 @@ fn a_file_link_lets_anyone_into_that_file_only() {
     assert_eq!(g.role, Role::Editor);
     tell(&owner, &ToTeam::SetAnyone { file: file.clone(), access: Some(Access::View) });
     g.until("viewing only", |e| e.role == Role::Viewer);
+    // Gus asks to edit: only the owner answers
+    tell(&gus, &ToTeam::AskToEdit { file: file.clone() });
+    state(&owner, |f, _| f.iter().any(|f| f.asks == [id.clone()]));
+    tell(&gus, &ToTeam::AnswerAsk { file: file.clone(), person: id.clone(), allow: true });
+    wait(&gus, |m| matches!(m, ToMember::Error(_)).then_some(()));
+    tell(&owner, &ToTeam::AnswerAsk { file: file.clone(), person: id.clone(), allow: false });
+    wait(&gus, |m| matches!(m, ToMember::Refused { .. }).then_some(()));
     tell(&owner, &ToTeam::SetAnyone { file: file.clone(), access: None });
     let end = Instant::now() + T;
     while !matches!(g.link.recv_timeout(Duration::from_millis(100)), Some(GuestEvent::Disconnected(_))) {

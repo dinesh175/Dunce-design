@@ -25,6 +25,8 @@ Teams are how people work together in the desktop app. The one-off sessions desc
 - **People** (the row with the faces) lists everybody with access; the owner changes or removes each one there.
 - **Copy Dev Mode link** and **Copy prototype link** open the file in Dev Mode or as a playing prototype.
 
+Whoever may only view a file sees a bar above the toolbar with **Ask to edit**. The owner gets a card with **Allow** and **Refuse** (`ToTeam::AskToEdit`, `AnswerAsk`); for somebody who has the whole team, allowing covers all of its files. When the owner takes a file away, it stays on screen but locked, with a way back to the home screen.
+
 Someone who came by a file's link or invitation has an account like everybody else, but sees and opens only the files shared with them. The server checks this on every connection (`Book::access`).
 
 A session ends when the host closes the file. A team stays: one person's computer is the server, and the people they invited log in and work on the team's files, with no session to join.

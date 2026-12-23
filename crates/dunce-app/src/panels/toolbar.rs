@@ -112,6 +112,10 @@ pub fn tool_menu_pos(screen: Rect, gi: usize, h: f32) -> Pos2 {
 
 pub fn show(app: &mut App, ui: &mut Ui, screen: Rect) {
     let bar = toolbar_rect(screen);
+    app.collab.toolbar = Some(bar);
+    if app.tool_locked(app.tool) {
+        app.set_tool(Tool::Move);
+    }
     let p = ui.painter().clone();
     widgets::shadow(&p, bar, theme::RADIUS_LARGE, Vec2::new(0.0, 3.0), 8.0, theme::SHADOW_COLOR);
     widgets::shadow(&p, bar, theme::RADIUS_LARGE, Vec2::new(0.0, 1.0), 3.0, theme::SHADOW_COLOR_STRONG);
@@ -144,7 +148,19 @@ pub fn show(app: &mut App, ui: &mut Ui, screen: Rect) {
         if fill != Color32::TRANSPARENT {
             p.rect_filled(br, theme::cr(theme::RADIUS_MEDIUM), fill);
         }
-        icons::paint(&p, tool_icon(shown), br.center(), theme::TOOL_ICON_SIZE, if selected { Color32::WHITE } else { theme::ICON });
+        icons::paint(
+            &p,
+            tool_icon(shown),
+            br.center(),
+            theme::TOOL_ICON_SIZE,
+            if selected {
+                Color32::WHITE
+            } else if app.tool_locked(shown) {
+                theme::ICON_TERTIARY
+            } else {
+                theme::ICON
+            },
+        );
         if resp.clicked() {
             app.set_tool(tool);
         }

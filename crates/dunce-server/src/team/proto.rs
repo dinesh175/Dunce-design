@@ -83,6 +83,9 @@ pub struct FileInfo {
     /// Only sent to the owner.
     #[serde(default)]
     pub invited: Vec<Invited>,
+    /// People who may only view it and asked to edit, by id. The owner gets all, others themselves.
+    #[serde(default)]
+    pub asks: Vec<String>,
 }
 
 /// Server to member, on the connection that shows the team.
@@ -112,6 +115,10 @@ pub enum ToMember {
         file: String,
         emails: Vec<String>,
         code: String,
+    },
+    /// The owner said no to [`ToTeam::AskToEdit`].
+    Refused {
+        file: String,
     },
     Error(String),
 }
@@ -161,6 +168,16 @@ pub enum ToTeam {
         file: String,
         person: String,
         access: Option<Access>,
+    },
+    /// Lets a person who asked edit, or refuses.
+    AnswerAsk {
+        file: String,
+        person: String,
+        allow: bool,
+    },
+    /// Anyone who may only view the file: asks the owner to let them edit.
+    AskToEdit {
+        file: String,
     },
     /// Anyone: adds the file or team of a link's code to the account already signed in.
     Redeem {

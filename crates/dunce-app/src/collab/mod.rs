@@ -113,6 +113,8 @@ pub struct CollabState {
     pub guest: Option<GuestState>,
     pub joining: Option<Joining>,
     pub share: ui::ShareUi,
+    /// Where the toolbar is; the view-only bar sits on top of it.
+    pub toolbar: Option<egui::Rect>,
     pub join: Option<ui::JoinUi>,
     /// The other people, by session peer index.
     pub remotes: BTreeMap<u32, Remote>,
@@ -146,7 +148,7 @@ impl CollabState {
     }
     /// Connected as a guest who may not edit.
     pub fn view_only(&self) -> bool {
-        self.guest.as_ref().is_some_and(|g| g.role == Role::Viewer && g.ended.is_none())
+        self.guest.as_ref().is_some_and(|g| g.role == Role::Viewer && g.ended.is_none()) || self.removed()
     }
     /// Our peer index: 0 for the host.
     pub fn self_peer(&self) -> Option<u32> {
@@ -316,7 +318,9 @@ impl App {
     }
 
     pub fn leave_session(&mut self) {
-        if self.collab.guest.is_some() {
+        if self.collab.removed() {
+            self.go_home();
+        } else if self.collab.guest.is_some() {
             self.end_collab();
             self.show_toast("Left the session. The file stays open as your own copy", false);
         }
@@ -622,6 +626,7 @@ fn guest_io(app: &mut App, now: f64, wake: &mut f64) {
                     g.reconnect = Some(Reconnect::new(now));
                     g.banner_hidden = false;
                 } else {
+                    g.banner_hidden &= !g.team;
                     g.ended = Some(c);
                 }
             }
@@ -657,6 +662,12 @@ fn guest_io(app: &mut App, now: f64, wake: &mut f64) {
 fn guest_msg(app: &mut App, g: &mut GuestState, msg: ToGuest) -> bool {
     match msg {
         ToGuest::Role(r) => {
+            if g.team && g.role != r {
+                g.banner_hidden = false;
+                if r == Role::Editor {
+                    app.show_toast("You can edit this file now", false);
+                }
+            }
             g.role = r;
             false
         }

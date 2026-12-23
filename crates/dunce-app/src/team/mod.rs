@@ -7,10 +7,12 @@
 //! On disk, in the library's `.team` folder: `server/` (the team, on the owner's computer), `off`
 //! (the owner turned it off) and `login.json` (signed in to someone else's team).
 
+mod access;
 mod login;
 mod share;
 mod ui;
 
+pub use access::{bar as access_bar, requests as edit_requests};
 pub use share::dialog as share_dialog;
 pub use ui::show;
 
@@ -140,6 +142,11 @@ impl TeamState {
     #[cfg(test)]
     pub fn server_ticket(&self) -> Option<String> {
         self.server.as_ref().map(|s| s.ticket().encode())
+    }
+
+    #[cfg(test)]
+    pub fn asks(&self) -> usize {
+        self.files.iter().map(|f| f.asks.len()).sum()
     }
 
     #[cfg(test)]
@@ -415,6 +422,12 @@ fn member_msg(app: &mut App, msg: ToMember) {
             }
         }
         ToMember::InvitedToFile { file, emails, code } => share::invited(app, &file, &emails, &code),
+        ToMember::Refused { file } => {
+            if let Some(f) = app.team.files.iter().find(|f| f.id == file) {
+                let text = format!("The owner did not let you edit {}", f.name);
+                app.show_toast(text, true);
+            }
+        }
         ToMember::Error(e) => {
             app.team.open_created = false;
             app.team.copying = None;

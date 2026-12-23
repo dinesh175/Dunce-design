@@ -235,6 +235,7 @@ mod tests {
         ("updater/mod.rs", include_str!("updater/mod.rs")),
         ("vecops.rs", include_str!("vecops.rs")),
         ("team/mod.rs", include_str!("team/mod.rs")),
+        ("team/access.rs", include_str!("team/access.rs")),
         ("team/share.rs", include_str!("team/share.rs")),
         ("team/ui.rs", include_str!("team/ui.rs")),
     ];

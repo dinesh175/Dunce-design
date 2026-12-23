@@ -91,7 +91,16 @@ pub fn io(app: &mut App, g: &mut GuestState, now: f64, wake: &mut f64) {
         for ev in d.link.drain() {
             match ev {
                 GuestEv::Joined | GuestEv::Presence(_) => {}
-                GuestEv::Failed(e) => failure = Some(fatal(&e)),
+                GuestEv::Failed(e) => {
+                    // the team answered: the file or the sign-in is gone
+                    if g.team && matches!(e, JoinError::Refused(_)) {
+                        d.link.leave();
+                        give_up(g, "");
+                        g.ended = Some(Closed::Kicked);
+                        return;
+                    }
+                    failure = Some(fatal(&e));
+                }
                 GuestEv::Closed(_) => {
                     failure.get_or_insert(false);
                 }

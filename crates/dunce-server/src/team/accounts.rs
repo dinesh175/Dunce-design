@@ -73,6 +73,9 @@ pub struct Book {
     pub members: Vec<Member>,
     invites: Vec<Invite>,
     pub files: Vec<FileMeta>,
+    /// Who asked to edit what: file and member.
+    #[serde(default)]
+    asks: Vec<(String, String)>,
     /// Wrong passwords in a row, by name.
     #[serde(skip)]
     fails: HashMap<String, (u32, Instant)>,
@@ -184,6 +187,42 @@ impl Book {
                 Grant::Own(a) => Some(*a),
             },
         }
+    }
+
+    /// Notes that `member` wants to edit. Only for someone who may view the file.
+    pub fn ask(&mut self, member: &str, file: &str) -> bool {
+        let ask = (file.to_string(), member.to_string());
+        let new = self.access(member, file) == Some(Access::View) && !self.asks.contains(&ask);
+        if new {
+            self.asks.push(ask);
+        }
+        new
+    }
+
+    /// Takes the request away; `allow` lets the person edit: the file, or everything when they have
+    /// the whole team.
+    pub fn answer(&mut self, member: &str, file: &str, allow: bool) -> bool {
+        let n = self.asks.len();
+        self.asks.retain(|(f, m)| f != file || m != member);
+        let asked = self.asks.len() < n;
+        if asked && allow {
+            if self.is_guest(member) {
+                self.set_file_access(member, file, Some(Access::Edit));
+            } else {
+                self.set_view_only(member, false);
+            }
+        }
+        asked
+    }
+
+    pub fn asks(&self, file: &str) -> Vec<String> {
+        self.asks.iter().filter(|(f, _)| f == file).map(|(_, m)| m.clone()).collect()
+    }
+
+    /// Drops requests of people who got what they wanted, or lost the file.
+    pub fn drop_old_asks(&mut self) {
+        let asks = std::mem::take(&mut self.asks);
+        self.asks = asks.into_iter().filter(|(f, m)| self.access(m, f) == Some(Access::View)).collect();
     }
 
     pub fn is_guest(&self, member: &str) -> bool {
@@ -402,6 +441,14 @@ mod tests {
         let team = b.invite(false);
         assert!(b.redeem(&bob, &team));
         assert_eq!((b.access(&bob, "f2"), b.is_guest(&bob)), (Some(Access::Edit), false));
+        // asking to edit, refused and then allowed
+        b.set_file_access(&ana, "f1", Some(Access::View));
+        assert!(b.ask(&ana, "f1") && !b.ask(&ana, "f1") && !b.ask(&ana, "f2") && !b.ask(&bob, "f1"));
+        assert!(b.answer(&ana, "f1", false) && !b.answer(&ana, "f1", true), "nothing left to allow");
+        assert_eq!(b.access(&ana, "f1"), Some(Access::View));
+        b.ask(&ana, "f1");
+        assert!(b.answer(&ana, "f1", true));
+        assert_eq!(b.access(&ana, "f1"), Some(Access::Edit));
         b.set_file_access(&ana, "f1", None);
         assert!(b.member(&ana).is_none() && b.member(&bob).is_some());
     }

@@ -599,17 +599,18 @@ pub fn join_dialog(app: &mut App, ctx: &Context) {
 
 /// A bar over the top of the canvas: "view only" while connected, or the session ended.
 pub fn banner(app: &mut App, ui: &mut Ui, canvas: Rect) {
+    if crate::team::access_bar(app, ui, canvas) {
+        return;
+    }
     let Some(g) = app.collab.guest.as_ref() else { return };
     if g.banner_hidden {
         return;
     }
     let (text, can_save) = match &g.ended {
-        Some(super::link::Closed::Kicked) if g.team => ("You no longer have access to this file \u{2014} you can save a copy".to_string(), true),
         Some(super::link::Closed::Kicked) => ("The host removed you from the session \u{2014} you can save a copy".to_string(), true),
         Some(super::link::Closed::Lost(_)) => ("Connection lost \u{2014} you can save a copy".to_string(), true),
         Some(_) => ("Session ended \u{2014} you can save a copy".to_string(), true),
         None if g.reconnect.is_some() => ("Reconnecting\u{2026} your changes are kept and sync when you are back".to_string(), false),
-        None if g.role == Role::Viewer && g.team => ("You can view this file. The owner of the team can let you edit it".to_string(), false),
         None if g.role == Role::Viewer => ("You are viewing this file. The host has turned editing off for you".to_string(), false),
         None => return,
     };

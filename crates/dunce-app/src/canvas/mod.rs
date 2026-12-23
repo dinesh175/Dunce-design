@@ -207,7 +207,15 @@ impl App {
     }
 
     /// Switches tool, finishing any pen path or text edit in progress.
+    /// The tool changes the document, and this person may not.
+    pub fn tool_locked(&self, tool: tools::Tool) -> bool {
+        self.collab.view_only() && !matches!(tool, tools::Tool::Move | tools::Tool::Hand)
+    }
+
     pub fn set_tool(&mut self, tool: tools::Tool) {
+        if self.tool_locked(tool) {
+            return;
+        }
         interact::finish_pen(self);
         interact::finish_text(self, true);
         self.cancel_interaction();

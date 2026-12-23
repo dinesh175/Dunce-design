@@ -201,6 +201,19 @@ fn copy_link_shares_the_open_file_and_the_link_opens_only_that_file() {
     click(&mut a, "share-anyone");
     click(&mut a, "share-anyone-view");
     until(&mut a, &mut b, "viewing only", |_, b| b.app().read_only());
+    // the bar above the toolbar; tools that change the file do nothing
+    let (bar, tools) = (b.rect_of("access-bar"), b.app().collab.toolbar.unwrap());
+    assert!(bar.bottom() < tools.top());
+    let n = b.count();
+    draw(&mut b, 200.0);
+    assert_eq!((b.count(), b.app().tool), (n, crate::canvas::tools::Tool::Move));
+    // asked and refused, then asked and allowed
+    for (answer, allowed) in [("team-refuse", false), ("team-allow", true)] {
+        click(&mut b, "access-action");
+        until(&mut a, &mut b, "the owner is asked", |a, _| a.app().team.asks() == 1);
+        click(&mut a, answer);
+        until(&mut a, &mut b, "answered", |a, b| b.app().read_only() != allowed && a.app().team.asks() == 0 && b.app().team.asks() == 0);
+    }
     click(&mut a, "share-people");
     let pick = |a: &mut Sim, row: f32| {
         click(a, "share-access-Gus");
@@ -218,6 +231,12 @@ fn copy_link_shares_the_open_file_and_the_link_opens_only_that_file() {
 
     pick(&mut a, 2.0);
     until(&mut a, &mut b, "Gus is out", |_, b| !b.app().collab.team_file());
+    // the file stays on screen, locked, and leaving it asks nothing
+    let n = b.count();
+    draw(&mut b, 200.0);
+    assert!(b.app().read_only() && b.count() == n && !b.app().has_unsaved_work());
+    click(&mut b, "access-action");
+    assert!(b.app().home.is_some() && b.app().dialog.is_none());
 
     // sharing the original again leads back to the file everybody has
     let shared = a.app().team.server_files();

@@ -1056,6 +1056,7 @@ impl Shell {
         crate::bridge::ui::show(&mut self.app, &ctx);
         crate::collab::ui::share_popover(&mut self.app, &ctx);
         crate::collab::ui::requests(&mut self.app, &ctx);
+        crate::team::edit_requests(&mut self.app, &ctx);
         crate::collab::ui::join_dialog(&mut self.app, &ctx);
         crate::unsaved::dialog(&mut self.app, &ctx);
         crate::extwatch::dialog(&mut self.app, &ctx);

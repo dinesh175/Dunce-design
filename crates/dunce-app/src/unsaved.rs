@@ -14,7 +14,7 @@ use egui::{Align2, Color32, Context, Id, Key, Modifiers, Order, Pos2, Rect, Sens
 impl App {
     /// Edits since the document was opened or last saved to a file (library files autosave).
     pub fn edits_unsaved(&self) -> bool {
-        if self.lib_file.is_some() || self.collab.team_file() {
+        if self.lib_file.is_some() || self.collab.team_file() || self.collab.removed() {
             return false;
         }
         match self.file_hash {
@@ -25,7 +25,7 @@ impl App {
 
     /// Whether leaving the document now would lose work: a live session or unsaved edits.
     pub fn has_unsaved_work(&self) -> bool {
-        (self.collab.active() && !self.collab.guest.as_ref().is_some_and(|g| g.team && g.live())) || self.edits_unsaved()
+        (self.collab.active() && !self.collab.removed() && !self.collab.guest.as_ref().is_some_and(|g| g.team && g.live())) || self.edits_unsaved()
     }
 
     /// Opens `open` now, or asks first when that would discard unsaved work.

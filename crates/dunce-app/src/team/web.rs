@@ -18,12 +18,22 @@ impl TeamState {
 pub fn pump(_app: &mut App, _ctx: &Context) {}
 pub fn show(_app: &mut App, _h: &mut Home, _ui: &mut Ui, _rect: Rect, _acts: &mut Vec<Act>) {}
 pub fn preset(_app: &mut App, _panel: &str) {}
+pub fn access_bar(_app: &mut App, _ui: &mut Ui, _canvas: Rect) -> bool {
+    false
+}
+pub fn edit_requests(_app: &mut App, _ctx: &Context) {}
 pub fn share_dialog(_app: &mut App, _ctx: &Context) {}
 pub fn finish_dialog(_app: &mut App, _d: &Dialog) -> bool {
     false
 }
 pub fn is_link(_text: &str) -> bool {
     false
+}
+
+impl crate::collab::CollabState {
+    pub fn removed(&self) -> bool {
+        false
+    }
 }
 
 impl App {

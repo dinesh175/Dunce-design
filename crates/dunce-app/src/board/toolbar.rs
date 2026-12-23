@@ -82,6 +82,10 @@ fn shown_tool(app: &App, s: &Slot) -> Tool {
 /// Paints the toolbar and handles its buttons.
 pub fn show(app: &mut App, ui: &mut Ui, screen: Rect) {
     let bar = toolbar_rect(screen);
+    app.collab.toolbar = Some(bar);
+    if app.tool_locked(app.tool) {
+        app.set_tool(Tool::Move);
+    }
     let p = ui.painter().clone();
     widgets::shadow(&p, bar, theme::RADIUS_LARGE, Vec2::new(0.0, 3.0), 8.0, theme::SHADOW_COLOR);
     widgets::shadow(&p, bar, theme::RADIUS_LARGE, Vec2::new(0.0, 1.0), 3.0, theme::SHADOW_COLOR_STRONG);
@@ -115,7 +119,19 @@ pub fn show(app: &mut App, ui: &mut Ui, screen: Rect) {
             p.rect_filled(br, theme::cr(theme::RADIUS_MEDIUM), fill);
         }
         let icon = if s.more && !selected { Icon::Plus } else { tool_icon(tool) };
-        icons::paint(&p, icon, br.center(), theme::TOOL_ICON_SIZE, if selected { Color32::WHITE } else { theme::ICON });
+        icons::paint(
+            &p,
+            icon,
+            br.center(),
+            theme::TOOL_ICON_SIZE,
+            if selected {
+                Color32::WHITE
+            } else if app.tool_locked(tool) {
+                theme::ICON_TERTIARY
+            } else {
+                theme::ICON
+            },
+        );
         if resp.clicked() {
             if s.more {
                 let open = app.board.tool_menu.map(|m| m.0) == Some(ToolMenu::More);

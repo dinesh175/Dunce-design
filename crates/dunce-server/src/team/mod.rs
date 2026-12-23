@@ -243,6 +243,7 @@ impl Server {
 
     /// Who may do what changed: saves it, and applies it to everyone who is in a file.
     fn rights_changed(&mut self) {
+        self.book.drop_old_asks();
         self.save_book();
         let out: Vec<u32> = self.peers.iter().filter(|(_, p)| !self.allowed(p)).map(|(n, _)| *n).collect();
         self.kick(|n, _| out.contains(&n));
@@ -361,6 +362,7 @@ impl Server {
                 code: f.code.clone(),
                 shared: self.book.shared(&f.id),
                 invited: self.book.invited(&f.id),
+                asks: self.book.asks(&f.id),
             }
         });
         let mut files: Vec<FileInfo> = files.collect();
@@ -370,7 +372,13 @@ impl Server {
             let owner = self.book.member(&p.member).is_some_and(|m| m.owner);
             let mine = files.iter().filter_map(|f| {
                 let access = self.book.access(&p.member, &f.id)?;
-                Some(FileInfo { access, invited: if owner { f.invited.clone() } else { vec![] }, ..f.clone() })
+                let mut f = f.clone();
+                f.access = access;
+                if !owner {
+                    f.invited.clear();
+                    f.asks.retain(|a| a == &p.member);
+                }
+                Some(f)
             });
             let mine: Vec<FileInfo> = mine.collect();
             let guest = self.book.is_guest(&p.member);
@@ -469,6 +477,21 @@ impl Server {
                 need(owner, OWNER)?;
                 self.book.set_file_access(&person, &file, access);
                 self.rights_changed();
+            }
+            ToTeam::AskToEdit { file } => {
+                if self.book.ask(member, &file) {
+                    self.save_book();
+                }
+            }
+            ToTeam::AnswerAsk { file, person, allow } => {
+                need(owner, OWNER)?;
+                if self.book.answer(&person, &file, allow) {
+                    self.rights_changed();
+                    if !allow {
+                        let nets = self.peers.iter().filter(|(_, p)| p.member == person && p.file.is_none());
+                        nets.for_each(|(net, _)| self.tell(*net, &ToMember::Refused { file: file.clone() }));
+                    }
+                }
             }
             ToTeam::Redeem { code } => {
                 need(self.book.redeem(member, &code), "This link was turned off. Ask for a new one.")?;
