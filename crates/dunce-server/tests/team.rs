@@ -23,7 +23,11 @@ fn start(d: &Path) -> TeamServer {
 }
 
 fn dial(t: &Ticket, c: &Credentials) -> Result<Guest, JoinError> {
-    let opts = GuestOptions { network: Network::Loopback, credentials: Some(serde_json::to_string(c).unwrap()), ..Default::default() };
+    dial_on(Network::Loopback, t, c)
+}
+
+fn dial_on(network: Network, t: &Ticket, c: &Credentials) -> Result<Guest, JoinError> {
+    let opts = GuestOptions { network, credentials: Some(serde_json::to_string(c).unwrap()), ..Default::default() };
     Guest::join_blocking(t, "x", None, opts, T).map(|(g, _)| g)
 }
 
@@ -227,5 +231,27 @@ fn strangers_viewers_and_removed_people_are_kept_out() {
     assert!(why(dial(&t, &login(Some(&code), "Vic", "correct horse"))).contains("already used"));
     drop((owner, vic, v, o));
     drop(server);
+    let _ = std::fs::remove_dir_all(d);
+}
+
+/// Needs the internet (the relays and address lookup of iroh): run with `--ignored`.
+#[test]
+#[ignore]
+fn an_invite_link_works_over_the_internet_and_after_a_restart() {
+    let d = dir("internet");
+    let on = || TeamServer::start(&d, "Studio", "Dana", Network::Internet).unwrap();
+    let server = on();
+    let owner = dial_on(Network::Internet, &server.local_ticket(), &token(server.owner_token(), None)).unwrap();
+    tell(&owner, &ToTeam::Invite { view_only: false });
+    let code = wait(&owner, |m| if let ToMember::Invite { code } = m { Some(code) } else { None });
+    let (t, invite) = parse_link(&link(&server.ticket(), Some(&code))).unwrap();
+    assert!(t.addr.addrs.iter().all(|a| a.is_relay()) && !t.addr.addrs.is_empty(), "the link holds no address of this computer");
+    let ana = dial_on(Network::Internet, &t, &login(invite.as_deref(), "Ana", "correct horse")).unwrap();
+    let tok = wait(&ana, |m| if let ToMember::Welcome { token, .. } = m { token } else { None });
+    drop((ana, owner));
+    drop(server);
+    let _server = on();
+    let ana = dial_on(Network::Internet, &t, &token(&tok, None)).unwrap();
+    wait(&ana, |m| matches!(m, ToMember::Welcome { .. }).then_some(()));
     let _ = std::fs::remove_dir_all(d);
 }

@@ -55,7 +55,7 @@ DUNCE_UPDATE_URL=releases.json target/debug/dunce --fixture showcase --panel upd
 
 `--panel updater-banner` shows the banner instead of the dialog.
 
-`dunce --update` installs the newest release without a window. The **Update check** workflow uses it on a Mac: it installs a build stamped with an old version and lets it update itself to the published release.
+`dunce --update` installs the newest release without a window. The **After release** workflow uses it on a Mac: it installs a build stamped with an old version and lets it update itself to the published release.
 
 ## Not covered yet
 

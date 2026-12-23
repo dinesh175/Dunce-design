@@ -1,8 +1,14 @@
-name: Update check
+name: After release
 
-# Run by hand after a release: an older Mac build updates itself to the published version and opens.
+# Run by hand. `team`: an invite link works over the real internet. `macos` (after a release): an older
+# Mac build updates itself to the published version and opens.
 on:
   workflow_dispatch:
+    inputs:
+      update:
+        description: Also check that an old Mac app updates itself
+        type: boolean
+        default: true
 
 env:
   RUST_VERSION: "1.93.1"
@@ -14,8 +20,20 @@ permissions:
   contents: read
 
 jobs:
+  team:
+    name: Team over the internet
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: ${{ env.RUST_VERSION }}
+      - run: CARGO_PROFILE_DEV_DEBUG=0 cargo test --locked -p dunce-server --test team -- --ignored --nocapture
+
   macos:
     name: Update an old Mac app
+    if: inputs.update
     runs-on: macos-15
     timeout-minutes: 90
     steps:
