@@ -1,44 +1,46 @@
 [workspace]
 resolver = "2"
 members = [
-    "crates/desigma-doc",
-    "crates/desigma-engine",
-    "crates/desigma-render",
-    "crates/desigma-fonts",
-    "crates/desigma-fig",
-    "crates/desigma-library",
-    "crates/desigma-app",
-    "crates/desigma-diff",
-    "crates/desigma-export",
-    "crates/desigma-svg",
-    "crates/desigma-pen",
-    "crates/desigma-gpu",
-    "crates/desigma-mcp",
-    "crates/desigma-net",
-    "crates/desigma-collab",
-    "crates/desigma-server",
+    "crates/dunce-doc",
+    "crates/dunce-engine",
+    "crates/dunce-render",
+    "crates/dunce-fonts",
+    "crates/dunce-fig",
+    "crates/dunce-library",
+    "crates/dunce-app",
+    "crates/dunce-diff",
+    "crates/dunce-export",
+    "crates/dunce-svg",
+    "crates/dunce-pen",
+    "crates/dunce-gpu",
+    "crates/dunce-mcp",
+    "crates/dunce-net",
+    "crates/dunce-collab",
+    "crates/dunce-server",
+    "crates/dunce-platform",
 ]
 
 [workspace.package]
 version = "0.1.0"
 edition = "2021"
 license = "MIT OR Apache-2.0"
-repository = "https://github.com/deepfounder-ai/desigma"
+repository = "https://github.com/dinesh175/Dunce-design"
 
 [workspace.dependencies]
-desigma-engine = { path = "crates/desigma-engine" }
-desigma-doc = { path = "crates/desigma-doc" }
-desigma-collab = { path = "crates/desigma-collab" }
-desigma-render = { path = "crates/desigma-render" }
-desigma-fig = { path = "crates/desigma-fig" }
-desigma-library = { path = "crates/desigma-library" }
-desigma-fonts = { path = "crates/desigma-fonts" }
-desigma-export = { path = "crates/desigma-export" }
-desigma-svg = { path = "crates/desigma-svg" }
-desigma-pen = { path = "crates/desigma-pen" }
-desigma-gpu = { path = "crates/desigma-gpu" }
-desigma-mcp = { path = "crates/desigma-mcp", default-features = false }
-desigma-net = { path = "crates/desigma-net" }
+dunce-engine = { path = "crates/dunce-engine" }
+dunce-doc = { path = "crates/dunce-doc" }
+dunce-collab = { path = "crates/dunce-collab" }
+dunce-render = { path = "crates/dunce-render" }
+dunce-fig = { path = "crates/dunce-fig" }
+dunce-library = { path = "crates/dunce-library" }
+dunce-fonts = { path = "crates/dunce-fonts" }
+dunce-export = { path = "crates/dunce-export" }
+dunce-svg = { path = "crates/dunce-svg" }
+dunce-pen = { path = "crates/dunce-pen" }
+dunce-gpu = { path = "crates/dunce-gpu" }
+dunce-mcp = { path = "crates/dunce-mcp", default-features = false }
+dunce-platform = { path = "crates/dunce-platform" }
+dunce-net = { path = "crates/dunce-net" }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 thiserror = "2"

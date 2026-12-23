@@ -1438,249 +1438,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "desigma-app"
-version = "0.1.0"
-dependencies = [
- "arboard",
- "base64 0.22.1",
- "cosmic-text",
- "desigma-collab",
- "desigma-doc",
- "desigma-engine",
- "desigma-export",
- "desigma-fig",
- "desigma-fonts",
- "desigma-gpu",
- "desigma-library",
- "desigma-mcp",
- "desigma-net",
- "desigma-pen",
- "desigma-render",
- "desigma-svg",
- "dirs",
- "eframe",
- "egui",
- "gif",
- "image",
- "keyring",
- "objc2 0.5.3",
- "objc2-foundation 0.2.2",
- "open",
- "openh264",
- "resvg",
- "rfd",
- "roxmltree",
- "semver",
- "serde",
- "serde_json",
- "sha2 0.11.1",
- "unicode-segmentation",
- "ureq",
- "url",
- "uuid",
- "winresource",
- "zip",
-]
-
-[[package]]
-name = "desigma-collab"
-version = "0.1.0"
-dependencies = [
- "data-encoding",
- "desigma-doc",
- "serde",
- "serde_json",
- "sha2 0.11.1",
- "uuid",
-]
-
-[[package]]
-name = "desigma-diff"
-version = "0.1.0"
-dependencies = [
- "clap",
- "image",
- "serde",
- "serde_json",
-]
-
-[[package]]
-name = "desigma-doc"
-version = "0.1.0"
-dependencies = [
- "regex",
- "serde",
- "serde_json",
- "thiserror 2.0.21",
-]
-
-[[package]]
-name = "desigma-engine"
-version = "0.1.0"
-dependencies = [
- "desigma-doc",
- "desigma-render",
- "unicode-segmentation",
-]
-
-[[package]]
-name = "desigma-export"
-version = "0.1.0"
-dependencies = [
- "base64 0.22.1",
- "color_quant",
- "desigma-doc",
- "desigma-render",
- "flate2",
- "gif",
- "image",
- "rav1e",
- "tiny-skia",
-]
-
-[[package]]
-name = "desigma-fig"
-version = "0.1.0"
-dependencies = [
- "desigma-doc",
- "desigma-render",
- "flate2",
- "ruzstd",
- "serde",
- "serde_json",
- "thiserror 2.0.21",
- "ureq",
- "zip",
-]
-
-[[package]]
-name = "desigma-fonts"
-version = "0.1.0"
-dependencies = [
- "desigma-doc",
- "dirs",
- "serde",
- "serde_json",
- "thiserror 2.0.21",
- "ureq",
-]
-
-[[package]]
-name = "desigma-gpu"
-version = "0.1.0"
-dependencies = [
- "bytemuck",
- "desigma-diff",
- "desigma-doc",
- "desigma-render",
- "image",
- "lyon_tessellation",
- "pollster",
- "wgpu",
-]
-
-[[package]]
-name = "desigma-library"
-version = "0.1.0"
-dependencies = [
- "desigma-doc",
- "desigma-fig",
- "desigma-pen",
- "desigma-svg",
- "dirs",
- "serde",
- "serde_json",
- "thiserror 2.0.21",
-]
-
-[[package]]
-name = "desigma-mcp"
-version = "0.1.0"
-dependencies = [
- "desigma-doc",
- "desigma-engine",
- "desigma-export",
- "desigma-library",
- "desigma-svg",
- "rmcp",
- "serde",
- "serde_json",
- "tokio",
-]
-
-[[package]]
-name = "desigma-net"
-version = "0.1.0"
-dependencies = [
- "bytes",
- "data-encoding",
- "flate2",
- "iroh",
- "postcard",
- "serde",
- "serde_json",
- "thiserror 2.0.21",
- "tokio",
-]
-
-[[package]]
-name = "desigma-pen"
-version = "0.1.0"
-dependencies = [
- "desigma-doc",
- "desigma-engine",
- "desigma-fig",
- "desigma-render",
- "image",
- "serde_json",
- "thiserror 2.0.21",
-]
-
-[[package]]
-name = "desigma-render"
-version = "0.1.0"
-dependencies = [
- "cosmic-text",
- "desigma-doc",
- "desigma-fonts",
- "i_overlay",
- "image",
- "rayon",
- "tiny-skia",
- "ttf-parser",
-]
-
-[[package]]
-name = "desigma-server"
-version = "0.1.0"
-dependencies = [
- "desigma-collab",
- "desigma-doc",
- "desigma-library",
- "desigma-net",
- "serde",
- "serde_json",
- "tokio",
-]
-
-[[package]]
-name = "desigma-svg"
-version = "0.1.0"
-dependencies = [
- "base64 0.22.1",
- "desigma-doc",
- "desigma-export",
- "desigma-fonts",
- "desigma-render",
- "image",
- "resvg",
- "roxmltree",
- "thiserror 2.0.21",
- "tiny-skia",
- "usvg",
-]
-
-[[package]]
 name = "diatomic-waker"
 version = "0.2.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1798,6 +1555,261 @@ name = "dpi"
 version = "0.1.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "d8b14ccef22fc6f5a8f4d7d768562a182c04ce9a3b3157b91390b52ddfdf1a76"
+
+[[package]]
+name = "dunce-app"
+version = "0.1.0"
+dependencies = [
+ "arboard",
+ "base64 0.22.1",
+ "cosmic-text",
+ "dirs",
+ "dunce-collab",
+ "dunce-doc",
+ "dunce-engine",
+ "dunce-export",
+ "dunce-fig",
+ "dunce-fonts",
+ "dunce-gpu",
+ "dunce-library",
+ "dunce-mcp",
+ "dunce-net",
+ "dunce-pen",
+ "dunce-render",
+ "dunce-svg",
+ "eframe",
+ "egui",
+ "gif",
+ "image",
+ "keyring",
+ "objc2 0.5.3",
+ "objc2-foundation 0.2.2",
+ "open",
+ "openh264",
+ "resvg",
+ "rfd",
+ "roxmltree",
+ "semver",
+ "serde",
+ "serde_json",
+ "sha2 0.11.1",
+ "unicode-segmentation",
+ "ureq",
+ "url",
+ "uuid",
+ "winresource",
+ "zip",
+]
+
+[[package]]
+name = "dunce-collab"
+version = "0.1.0"
+dependencies = [
+ "data-encoding",
+ "dunce-doc",
+ "serde",
+ "serde_json",
+ "sha2 0.11.1",
+ "uuid",
+]
+
+[[package]]
+name = "dunce-diff"
+version = "0.1.0"
+dependencies = [
+ "clap",
+ "image",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "dunce-doc"
+version = "0.1.0"
+dependencies = [
+ "regex",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
+]
+
+[[package]]
+name = "dunce-engine"
+version = "0.1.0"
+dependencies = [
+ "dunce-doc",
+ "dunce-render",
+ "unicode-segmentation",
+]
+
+[[package]]
+name = "dunce-export"
+version = "0.1.0"
+dependencies = [
+ "base64 0.22.1",
+ "color_quant",
+ "dunce-doc",
+ "dunce-render",
+ "flate2",
+ "gif",
+ "image",
+ "rav1e",
+ "tiny-skia",
+]
+
+[[package]]
+name = "dunce-fig"
+version = "0.1.0"
+dependencies = [
+ "dunce-doc",
+ "dunce-render",
+ "flate2",
+ "ruzstd",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
+ "ureq",
+ "zip",
+]
+
+[[package]]
+name = "dunce-fonts"
+version = "0.1.0"
+dependencies = [
+ "dirs",
+ "dunce-doc",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
+ "ureq",
+]
+
+[[package]]
+name = "dunce-gpu"
+version = "0.1.0"
+dependencies = [
+ "bytemuck",
+ "dunce-diff",
+ "dunce-doc",
+ "dunce-render",
+ "image",
+ "lyon_tessellation",
+ "pollster",
+ "wgpu",
+]
+
+[[package]]
+name = "dunce-library"
+version = "0.1.0"
+dependencies = [
+ "dirs",
+ "dunce-doc",
+ "dunce-fig",
+ "dunce-pen",
+ "dunce-svg",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
+]
+
+[[package]]
+name = "dunce-mcp"
+version = "0.1.0"
+dependencies = [
+ "dunce-doc",
+ "dunce-engine",
+ "dunce-export",
+ "dunce-library",
+ "dunce-svg",
+ "rmcp",
+ "serde",
+ "serde_json",
+ "tokio",
+]
+
+[[package]]
+name = "dunce-net"
+version = "0.1.0"
+dependencies = [
+ "bytes",
+ "data-encoding",
+ "flate2",
+ "iroh",
+ "postcard",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
+ "tokio",
+]
+
+[[package]]
+name = "dunce-pen"
+version = "0.1.0"
+dependencies = [
+ "dunce-doc",
+ "dunce-engine",
+ "dunce-fig",
+ "dunce-render",
+ "image",
+ "serde_json",
+ "thiserror 2.0.21",
+]
+
+[[package]]
+name = "dunce-platform"
+version = "0.1.0"
+dependencies = [
+ "arboard",
+ "js-sys",
+ "rfd",
+ "wasm-bindgen",
+ "wasm-bindgen-futures",
+ "web-time",
+]
+
+[[package]]
+name = "dunce-render"
+version = "0.1.0"
+dependencies = [
+ "cosmic-text",
+ "dunce-doc",
+ "dunce-fonts",
+ "i_overlay",
+ "image",
+ "rayon",
+ "tiny-skia",
+ "ttf-parser",
+]
+
+[[package]]
+name = "dunce-server"
+version = "0.1.0"
+dependencies = [
+ "dunce-collab",
+ "dunce-doc",
+ "dunce-library",
+ "dunce-net",
+ "serde",
+ "serde_json",
+ "tokio",
+]
+
+[[package]]
+name = "dunce-svg"
+version = "0.1.0"
+dependencies = [
+ "base64 0.22.1",
+ "dunce-doc",
+ "dunce-export",
+ "dunce-fonts",
+ "dunce-render",
+ "image",
+ "resvg",
+ "roxmltree",
+ "thiserror 2.0.21",
+ "tiny-skia",
+ "usvg",
+]
 
 [[package]]
 name = "dyn-clone"

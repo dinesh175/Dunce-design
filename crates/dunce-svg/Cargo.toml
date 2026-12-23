@@ -1,0 +1,22 @@
+[package]
+name = "dunce-svg"
+description = "SVG import for dunce: maps a usvg tree onto dunce nodes"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+dunce-doc.workspace = true
+dunce-fonts = { path = "../dunce-fonts", default-features = false }
+dunce-render.workspace = true
+image = { workspace = true, features = ["jpeg", "gif", "webp"] }
+roxmltree = "0.20"
+thiserror.workspace = true
+usvg = { version = "0.45", default-features = false, features = ["text"] }
+
+[dev-dependencies]
+base64 = "0.22"
+dunce-fonts = { path = "../dunce-fonts", default-features = false }
+dunce-export.workspace = true
+resvg = { version = "0.45", default-features = false, features = ["text"] }
+tiny-skia.workspace = true

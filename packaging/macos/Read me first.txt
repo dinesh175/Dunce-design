@@ -1,19 +1,19 @@
-Inkframe - install and first launch
+Dunce Design - install and first launch
 ===================================
 
-1. Drag Inkframe into the Applications folder (the arrow in this window).
-2. Open Applications and double-click Inkframe.
+1. Drag Dunce Design into the Applications folder (the arrow in this window).
+2. Open Applications and double-click Dunce Design.
 3. The first time, macOS says it cannot verify the app, because the build
    is not notarized by Apple. Click Done, then:
      - open System Settings -> Privacy & Security,
-     - scroll down to the message about "Inkframe" and click Open Anyway,
+     - scroll down to the message about "Dunce Design" and click Open Anyway,
      - confirm with your password or Touch ID, then click Open.
    You only need to do this once.
 
 Command-line tool
 -----------------
-desigma-diff is inside the app. Run it from Terminal with:
+dunce-diff is inside the app. Run it from Terminal with:
 
-    /Applications/Inkframe.app/Contents/MacOS/desigma-diff --help
+    "/Applications/Dunce Design.app/Contents/MacOS/dunce-diff" --help
 
-Inkframe is based on desigma: https://github.com/deepfounder-ai/desigma
+Dunce Design is based on desigma: https://github.com/deepfounder-ai/desigma

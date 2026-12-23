@@ -1,25 +1,25 @@
 # AI images
 
-desigma can generate images and edit parts of images with a model you choose on
-[OpenRouter](https://openrouter.ai). It is off until you add your own API key; desigma has no
+Dunce Design can generate images and edit parts of images with a model you choose on
+[OpenRouter](https://openrouter.ai). It is off until you add your own API key; Dunce Design has no
 account, no AI service and no usage of its own.
 
 ## Set up
 
 1. Create an API key at [openrouter.ai/keys](https://openrouter.ai/keys) and add credits.
-2. In desigma open the main menu → **Preferences → AI images…**.
+2. In Dunce Design open the main menu → **Preferences → AI images…**.
 3. Paste the key, press **Load models** and pick a model. Models that accept reference images
    are listed; those are the ones that can edit a picture.
 4. **Save**.
 
-![The AI images settings](images/desigma-ai-settings.png)
+![The AI images settings](images/dunce-ai-settings.png)
 
 The key is kept in the operating system's credential store: Windows Credential Manager, the
 macOS Keychain, or the Secret Service (GNOME Keyring, KWallet) on Linux. It is never written to
 `settings.json`, a document, a log or a collaboration session. **Remove key** deletes it.
 
 On a machine without a credential store, set the `OPENROUTER_API_KEY` environment variable
-before starting desigma; it takes precedence over a stored key.
+before starting Dunce Design; it takes precedence over a stored key.
 
 ## Generate an image
 
@@ -38,7 +38,7 @@ Select one layer with an image fill, then **Object → Edit image with AI…**.
 - Paint over the part to change with the brush (three sizes; **Clear** wipes the mark).
 - Say what should change and press **Generate**.
 
-desigma sends the whole picture with your request and where the mark is. From the answer it
+Dunce Design sends the whole picture with your request and where the mark is. From the answer it
 takes only what you painted, faded at its edge, and puts it into the original at the original's
 resolution. Pixels you did not paint are never changed. How well the new content matches its
 surroundings depends on the model. With nothing painted the whole picture is replaced by the

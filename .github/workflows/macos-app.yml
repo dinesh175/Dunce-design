@@ -38,25 +38,25 @@ jobs:
       - name: Build both architectures
         run: |
           for t in aarch64-apple-darwin x86_64-apple-darwin; do
-            cargo build --release --locked --target "$t" -p desigma-app -p desigma-diff -p desigma-mcp
+            cargo build --release --locked --target "$t" -p dunce-app -p dunce-diff -p dunce-mcp
           done
 
-      - name: Package Inkframe.app
+      - name: Package Dunce Design.app
         run: scripts/package-macos.sh "$APP_VERSION"
 
       - name: Install from the disk image and open it
         run: |
           mkdir -p check
-          hdiutil attach "dist/Inkframe-$APP_VERSION-macos.dmg" -mountpoint /tmp/inkframe -nobrowse
-          cp -R /tmp/inkframe/Inkframe.app /Applications/
-          hdiutil detach /tmp/inkframe
-          bin=/Applications/Inkframe.app/Contents/MacOS/desigma
+          hdiutil attach "dist/Dunce-Design-$APP_VERSION-macos.dmg" -mountpoint /tmp/dunce-design -nobrowse
+          cp -R "/tmp/dunce-design/Dunce Design.app" /Applications/
+          hdiutil detach /tmp/dunce-design
+          bin="/Applications/Dunce Design.app/Contents/MacOS/dunce"
           "$bin" --version
           "$bin" --home --screenshot check/home.png
-          open /Applications/Inkframe.app
+          open "/Applications/Dunce Design.app"
           sleep 20
           screencapture -x check/desktop.png || true
-          pgrep -fl Inkframe.app/Contents/MacOS/desigma
+          pgrep -fl "Dunce Design.app/Contents/MacOS/dunce"
 
       - uses: actions/upload-artifact@v4
         if: always()
@@ -67,6 +67,6 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: Inkframe-macos
+          name: Dunce-Design-macos
           path: dist/*.dmg
           if-no-files-found: error

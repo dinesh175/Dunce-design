@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Build a native, locally signed Design App bundle from the Desigma fork.
+# Build a native, locally signed Design App bundle from the Dunce Design fork.
 set -euo pipefail
 
 if [[ $(uname -s) != Darwin ]]; then
@@ -14,7 +14,7 @@ build_dir="$root/target/design-app"
 mkdir -p "$root/dist"
 
 cargo build --locked --release --target-dir "$build_dir" \
-    -p desigma-app --features design-app --bin desigma
+    -p dunce-app --features design-app --bin dunce
 
 output=$(mktemp -d "/private/tmp/design-app.XXXXXX")
 trap 'rm -rf "$output"' EXIT
@@ -24,7 +24,7 @@ resources="$app/Contents/Resources"
 iconset="$output/DesignApp.iconset"
 mkdir -p "$macos" "$resources/licenses" "$iconset"
 
-install -m 755 "$build_dir/release/desigma" "$macos/design-app"
+install -m 755 "$build_dir/release/dunce" "$macos/design-app"
 cp "$packaging/Info.plist" "$app/Contents/Info.plist"
 printf 'APPL????' > "$app/Contents/PkgInfo"
 for size in 16 32 128 256 512; do
@@ -38,8 +38,8 @@ iconutil -c icns "$iconset" -o "$resources/DesignApp.icns"
 rm -r "$iconset"
 
 cp LICENSE-MIT LICENSE-APACHE "$resources/licenses/"
-cp crates/desigma-fonts/assets/inter/OFL.txt "$resources/licenses/Inter-OFL.txt"
-cp crates/desigma-app/assets/icons/lucide/LICENSE "$resources/licenses/Lucide-LICENSE.txt"
+cp crates/dunce-fonts/assets/inter/OFL.txt "$resources/licenses/Inter-OFL.txt"
+cp crates/dunce-app/assets/icons/lucide/LICENSE "$resources/licenses/Lucide-LICENSE.txt"
 
 plutil -lint "$app/Contents/Info.plist"
 xattr -cr "$app"

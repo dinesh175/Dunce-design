@@ -1,0 +1,17 @@
+[package]
+name = "dunce-pen"
+description = "Pencil (.pen) file import for dunce: maps the JSON object tree onto dunce nodes"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+dunce-doc.workspace = true
+dunce-engine.workspace = true
+dunce-fig.workspace = true
+image = { workspace = true, features = ["jpeg", "gif", "webp"] }
+serde_json.workspace = true
+thiserror.workspace = true
+
+[dev-dependencies]
+dunce-render.workspace = true

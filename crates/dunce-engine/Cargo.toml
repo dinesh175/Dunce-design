@@ -1,0 +1,10 @@
+[package]
+name = "dunce-engine"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+dunce-doc.workspace = true
+dunce-render.workspace = true
+unicode-segmentation = "1"

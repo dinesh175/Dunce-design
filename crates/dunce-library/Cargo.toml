@@ -1,0 +1,19 @@
+[package]
+name = "dunce-library"
+description = "On-disk projects library: files, folders, thumbnails, trash, version history and published libraries"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[features]
+design-app = []
+
+[dependencies]
+dunce-doc.workspace = true
+dunce-fig.workspace = true
+dunce-svg.workspace = true
+dunce-pen.workspace = true
+dirs = "5"
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true

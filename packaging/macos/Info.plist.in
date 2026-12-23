@@ -3,15 +3,15 @@
 <plist version="1.0">
 <dict>
   <key>CFBundleName</key>
-  <string>Inkframe</string>
+  <string>Dunce Design</string>
   <key>CFBundleDisplayName</key>
-  <string>Inkframe</string>
+  <string>Dunce Design</string>
   <key>CFBundleIdentifier</key>
-  <string>io.github.dinesh175.inkframe</string>
+  <string>io.github.dinesh175.dunce-design</string>
   <key>CFBundleExecutable</key>
-  <string>desigma</string>
+  <string>dunce</string>
   <key>CFBundleIconFile</key>
-  <string>desigma</string>
+  <string>dunce</string>
   <key>CFBundlePackageType</key>
   <string>APPL</string>
   <key>CFBundleInfoDictionaryVersion</key>
@@ -32,10 +32,10 @@
   <array>
     <dict>
       <key>CFBundleURLName</key>
-      <string>Inkframe session link</string>
+      <string>Dunce Design session link</string>
       <key>CFBundleURLSchemes</key>
       <array>
-        <string>desigma</string>
+        <string>dunce</string>
       </array>
     </dict>
   </array>
@@ -43,13 +43,14 @@
   <array>
     <dict>
       <key>CFBundleTypeName</key>
-      <string>Inkframe document</string>
+      <string>Dunce Design document</string>
       <key>LSItemContentTypes</key>
       <array>
-        <string>ai.deepfounder.desigma.document</string>
+        <string>io.github.dinesh175.dunce-design.document</string>
       </array>
       <key>CFBundleTypeExtensions</key>
       <array>
+        <string>dunce</string>
         <string>desigma</string>
       </array>
       <key>CFBundleTypeRole</key>
@@ -74,17 +75,17 @@
       <string>Alternate</string>
     </dict>
   </array>
-  <!-- macOS 11+ resolves documents through UTIs: without these declarations a .desigma file
+  <!-- macOS 11+ resolves documents through UTIs: without these declarations a .dunce file
        gets a dyn.* type and cannot be opened from Finder (#29). -->
   <key>UTExportedTypeDeclarations</key>
   <array>
     <dict>
       <key>UTTypeIdentifier</key>
-      <string>ai.deepfounder.desigma.document</string>
+      <string>io.github.dinesh175.dunce-design.document</string>
       <key>UTTypeDescription</key>
-      <string>Inkframe document</string>
+      <string>Dunce Design document</string>
       <key>UTTypeIconFile</key>
-      <string>desigma</string>
+      <string>dunce</string>
       <key>UTTypeConformsTo</key>
       <array>
         <string>public.data</string>
@@ -94,6 +95,7 @@
       <dict>
         <key>public.filename-extension</key>
         <array>
+          <string>dunce</string>
           <string>desigma</string>
         </array>
       </dict>

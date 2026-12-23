@@ -18,7 +18,7 @@
 <br>
 
 <p align="center">
-  <img src="images/desigma-hero.png" alt="The desigma editor on the Marlow showcase file: four phone screens in a row (welcome, home dashboard, spending and a dark settings screen), the Home frame selected and the inspector showing its vertical auto layout" width="900">
+  <img src="images/dunce-hero.png" alt="The desigma editor on the Marlow showcase file: four phone screens in a row (welcome, home dashboard, spending and a dark settings screen), the Home frame selected and the inspector showing its vertical auto layout" width="900">
   <br>
   <sub>The editor on the built-in showcase file: four 390 x 844 screens built with auto layout and components, one of them in the Dark mode of a variable collection.</sub>
 </p>
@@ -69,7 +69,7 @@ Every screenshot here is the real app on its built-in showcase file, captured of
 <table>
   <tr>
     <td width="50%" valign="top">
-      <img src="images/desigma-components.png" alt="A Button instance selected on the welcome screen: the inspector shows the Button component set with Type and Size variant pickers, a Label text property, a Show icon toggle and a Changed row with a Reset button" width="440">
+      <img src="images/dunce-components.png" alt="A Button instance selected on the welcome screen: the inspector shows the Button component set with Type and Size variant pickers, a Label text property, a Show icon toggle and a Changed row with a Reset button" width="440">
       <br>
       <sub>A Button instance: variant pickers (Type, Size), a text property, a boolean property and the overrides on this copy.</sub>
       <h3>Components that stay in sync</h3>
@@ -78,7 +78,7 @@ Every screenshot here is the real app on its built-in showcase file, captured of
       <b>Boolean, text, variant and instance-swap properties</b>, Combine as variants, Go to main component, Reset all changes and Detach, all undoable.
     </td>
     <td width="50%" valign="top">
-      <img src="images/desigma-prototype.png" alt="The Prototype tab on the Mobile page: the Welcome frame selected with two blue connectors leading to the Home screen, flag chips marking the Onboarding and Dashboard flows above their start frames" width="440">
+      <img src="images/dunce-prototype.png" alt="The Prototype tab on the Mobile page: the Welcome frame selected with two blue connectors leading to the Home screen, flag chips marking the Onboarding and Dashboard flows above their start frames" width="440">
       <br>
       <sub>Prototype mode: flow starting points, and connectors from the selected screen to where its buttons lead.</sub>
       <h3>Prototype what you draw</h3>
@@ -89,7 +89,7 @@ Every screenshot here is the real app on its built-in showcase file, captured of
   </tr>
   <tr>
     <td width="50%" valign="top">
-      <img src="images/desigma-variables.png" alt="The Variables view on the Theme collection: Light and Dark mode columns, color variables grouped as Surface, Text, Border, Brand and Status with aliases to primitives, and number variables for radius" width="440">
+      <img src="images/dunce-variables.png" alt="The Variables view on the Theme collection: Light and Dark mode columns, color variables grouped as Surface, Text, Border, Brand and Status with aliases to primitives, and number variables for radius" width="440">
       <br>
       <sub>The Variables view: a Theme collection with Light and Dark modes, aliases to primitives and number variables.</sub>
       <h3>Variables and modes</h3>
@@ -98,7 +98,7 @@ Every screenshot here is the real app on its built-in showcase file, captured of
       <b>Library variables</b> and color styles appear in the same pickers; using one copies it into the file in the same undo step.
     </td>
     <td width="50%" valign="top">
-      <img src="images/desigma-dev.png" alt="Dev mode with a balance card selected: a Ready for dev status, an annotation and a dev link, the box model with padding and margin, and SwiftUI code for the card" width="440">
+      <img src="images/dunce-dev.png" alt="Dev mode with a balance card selected: a Ready for dev status, an annotation and a dev link, the box model with padding and margin, and SwiftUI code for the card" width="440">
       <br>
       <sub>Dev mode: status, annotations, measurements and SwiftUI for the selected card.</sub>
       <h3>Hand off as code</h3>
@@ -109,7 +109,7 @@ Every screenshot here is the real app on its built-in showcase file, captured of
   </tr>
   <tr>
     <td width="50%" valign="top">
-      <img src="images/desigma-web.png" alt="A 1440 pixel wide web dashboard frame: a sidebar with navigation, four KPI cards with sparklines, a cash flow line chart, a donut chart and a transactions table with status tags" width="440">
+      <img src="images/dunce-web.png" alt="A 1440 pixel wide web dashboard frame: a sidebar with navigation, four KPI cards with sparklines, a cash flow line chart, a donut chart and a transactions table with status tags" width="440">
       <br>
       <sub>A 1440 px dashboard: sidebar, KPI cards, charts and a table, all auto layout and component instances.</sub>
       <h3>Real layouts, not just rectangles</h3>
@@ -118,7 +118,7 @@ Every screenshot here is the real app on its built-in showcase file, captured of
       <b>Tag, Avatar and Button instances</b> in the table and the header come from the same component sets as the mobile screens.
     </td>
     <td width="50%" valign="top">
-      <img src="images/desigma-gradient.png" alt="The gradient picker open on a balance card: gradient stops on a bar, a color field, hue and opacity sliders, a hex input and the colors used on the page" width="440">
+      <img src="images/dunce-gradient.png" alt="The gradient picker open on a balance card: gradient stops on a bar, a color field, hue and opacity sliders, a hex input and the colors used on the page" width="440">
       <br>
       <sub>The color picker on a gradient fill, with the page's colors underneath.</sub>
       <h3>Fills, gradients and effects</h3>
@@ -129,7 +129,7 @@ Every screenshot here is the real app on its built-in showcase file, captured of
   </tr>
   <tr>
     <td width="50%" valign="top">
-      <img src="images/desigma-home.png" alt="The projects home screen: a sidebar with Recents, Starred and a Marlow project, and a grid of four file cards with thumbnails of a whiteboard, a design system, a web dashboard and a mobile app" width="440">
+      <img src="images/dunce-home.png" alt="The projects home screen: a sidebar with Recents, Starred and a Marlow project, and a grid of four file cards with thumbnails of a whiteboard, a design system, a web dashboard and a mobile app" width="440">
       <br>
       <sub>The projects home screen: a Marlow project with a board, a design system, a dashboard and an app.</sub>
       <h3>Your files, in one place</h3>
@@ -138,7 +138,7 @@ Every screenshot here is the real app on its built-in showcase file, captured of
       <b>Shared libraries</b> publish a file's components, styles and variables for other files to enable, with a review step when a new version lands.
     </td>
     <td width="50%" valign="top">
-      <img src="images/desigma-board.png" alt="A board on a dotted canvas: a section holding three pastel sticky notes, a diamond and a rounded shape joined by elbow connectors with a yes label, and loose stamps" width="440">
+      <img src="images/dunce-board.png" alt="A board on a dotted canvas: a section holding three pastel sticky notes, a diamond and a rounded shape joined by elbow connectors with a yes label, and loose stamps" width="440">
       <br>
       <sub>A board: stickies, connectors, shapes with text, stamps and a section.</sub>
       <h3>Boards for thinking out loud</h3>
@@ -149,7 +149,7 @@ Every screenshot here is the real app on its built-in showcase file, captured of
   </tr>
   <tr>
     <td width="50%" valign="top">
-      <img src="images/desigma-renderer.png" alt="A renderer test sheet: rounded rectangles with independent radii, arcs, a star, a vector path, linear, radial, angular and diamond gradients, image fills, inside, center and outside strokes, dashes, drop and inner shadows, layer and background blur, masks, boolean operations, corner smoothing and styled text" width="440">
+      <img src="images/dunce-renderer.png" alt="A renderer test sheet: rounded rectangles with independent radii, arcs, a star, a vector path, linear, radial, angular and diamond gradients, image fills, inside, center and outside strokes, dashes, drop and inner shadows, layer and background blur, masks, boolean operations, corner smoothing and styled text" width="440">
       <br>
       <sub>The renderer's feature sheet, produced by <code>cargo run -p desigma-render --example render_demo</code>.</sub>
       <h3>A renderer that sweats the pixels</h3>
@@ -158,7 +158,7 @@ Every screenshot here is the real app on its built-in showcase file, captured of
       <b>All 19 blend modes</b>, including exact linear burn and linear dodge, and text shaped with cosmic-text, with runs, line height, letter spacing, case and truncation.
     </td>
     <td width="50%" valign="top">
-      <img src="images/desigma-palette.png" alt="The Actions command palette open over the showcase file, with a search field and a list of commands and their keyboard shortcuts" width="440">
+      <img src="images/dunce-palette.png" alt="The Actions command palette open over the showcase file, with a search field and a list of commands and their keyboard shortcuts" width="440">
       <br>
       <sub>Actions (<kbd>Ctrl</kbd>+<kbd>K</kbd>): every command, searchable, with its shortcut.</sub>
       <h3>Everything a keystroke away</h3>
@@ -176,30 +176,30 @@ Every screenshot here is the real app on its built-in showcase file, captured of
 Motion mode (the waveform button in the toolbar) turns a page into a timeline. It is free like the rest of the app and works offline.
 
 <p align="center">
-  <img src="images/desigma-motion.gif" alt="An animated onboarding card made in desigma: a logo tile springs in, a payment card rises and tilts, two chips drop and glide in, the title and copy rise, and the call to action bursts in" width="320">
+  <img src="images/dunce-motion.gif" alt="An animated onboarding card made in desigma: a logo tile springs in, a payment card rises and tilts, two chips drop and glide in, the title and copy rise, and the call to action bursts in" width="320">
 </p>
 
 <table>
   <tr>
     <td width="50%" valign="top">
-      <img src="images/desigma-motion.png" alt="Motion mode: the Marlow onboarding flow on the canvas with the timeline below showing keyframe diamonds and preset bars, and the Animations section of the inspector" width="440">
+      <img src="images/dunce-motion.png" alt="Motion mode: the Marlow onboarding flow on the canvas with the timeline below showing keyframe diamonds and preset bars, and the Animations section of the inspector" width="440">
       <br>
       <sub>The timeline under the canvas, the Motion inspector on the right. This file is built in: <code>cargo run -p desigma-app -- --motion</code>.</sub>
     </td>
     <td width="50%" valign="top">
-      <img src="images/desigma-motion-easing.png" alt="The easing editor with a spring curve, bounce slider and a preview" width="440">
+      <img src="images/dunce-motion-easing.png" alt="The easing editor with a spring curve, bounce slider and a preview" width="440">
       <br>
       <sub>Easing editor: curves, holds and springs for every segment.</sub>
     </td>
   </tr>
   <tr>
     <td width="50%" valign="top">
-      <img src="images/desigma-motion-library.png" alt="The animation library popover listing Basic, Enter, Cycle and Exit presets" width="440">
+      <img src="images/dunce-motion-library.png" alt="The animation library popover listing Basic, Enter, Cycle and Exit presets" width="440">
       <br>
       <sub>The library: 41 presets in Basic, Enter, Cycle and Exit.</sub>
     </td>
     <td width="50%" valign="top">
-      <img src="images/desigma-motion-clip.png" alt="The clip popover with direction, amount, delay, duration, easing and repeat controls" width="440">
+      <img src="images/dunce-motion-clip.png" alt="The clip popover with direction, amount, delay, duration, easing and repeat controls" width="440">
       <br>
       <sub>Every preset is editable clips: direction, amount, delay, duration, easing, repeat and yoyo.</sub>
     </td>
@@ -221,7 +221,7 @@ What is in it:
 
 ```sh
 cargo run -p desigma-app -- --motion                         # the built-in animated onboarding, in Motion mode
-cargo run -p desigma-app -- --motion --screenshot docs/images/desigma-motion.png --scale 2
+cargo run -p desigma-app -- --motion --screenshot docs/images/dunce-motion.png --scale 2
 cargo run -p desigma-app -- --motion --panel motion-easing --screenshot easing.png --scale 2
 cargo run -p desigma-app -- --export-animation onboarding.desigma --out onboarding.gif --scale 0.75 --fps 20          # add --dither to smooth gradients (bigger file)
 ```
@@ -232,7 +232,7 @@ Motion follows the workflow of Figma's Motion (Beta) mode but is desigma's own i
 
 Generate images, or regenerate part of one, without leaving the canvas. desigma has no AI service of its own: it uses **your own [OpenRouter](https://openrouter.ai) key** and the image model you pick, at your cost.
 
-![Edit image with AI: the sky of a photo selected, with a prompt](images/desigma-ai-edit.png)
+![Edit image with AI: the sky of a photo selected, with a prompt](images/dunce-ai-edit.png)
 
 - **Preferences → AI images…**: paste your OpenRouter API key and choose a model from OpenRouter's list. The key is stored in the system keychain (Windows Credential Manager, macOS Keychain, Secret Service on Linux), never in a file or a document.
 - **Generate image…** (Object menu or right-click): describe the image and pick a ratio. Selected layers are sent as reference images; a selected empty rectangle, ellipse or frame is filled with the result.

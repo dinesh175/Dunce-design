@@ -1,0 +1,23 @@
+[package]
+name = "dunce-server"
+description = "Headless always-on host for live collaboration: keeps a .dunce file shared permanently"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lib]
+name = "dunce_server"
+path = "src/lib.rs"
+
+[[bin]]
+name = "dunce-server"
+path = "src/main.rs"
+
+[dependencies]
+dunce-doc.workspace = true
+dunce-collab.workspace = true
+dunce-net.workspace = true
+dunce-library.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tokio = { version = "1", features = ["rt", "signal"] }

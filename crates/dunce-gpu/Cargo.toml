@@ -1,0 +1,18 @@
+[package]
+name = "dunce-gpu"
+description = "GPU canvas renderer (wgpu + lyon) for dunce documents; the CPU renderer stays the deterministic reference"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+bytemuck = { version = "1", features = ["derive"] }
+dunce-doc.workspace = true
+dunce-render.workspace = true
+lyon_tessellation = "1"
+pollster = "0.4"
+wgpu = "29"
+
+[dev-dependencies]
+dunce-diff = { path = "../dunce-diff" }
+image.workspace = true

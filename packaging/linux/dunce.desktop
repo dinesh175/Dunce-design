@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Dunce Design
+GenericName=Design editor
+Comment=Local-first interface design editor
+Exec=dunce %U
+Icon=dunce
+Terminal=false
+Categories=Graphics;VectorGraphics;Design;
+MimeType=application/x-dunce;application/x-figma-design;x-scheme-handler/dunce;
+Keywords=design;vector;figma;prototype;
+StartupWMClass=Dunce Design

@@ -1,18 +1,18 @@
 #!/usr/bin/env bash
-# Package Inkframe for macOS: one universal (arm64 + x86_64) Inkframe.app, shipped as a .dmg and a .tar.gz.
+# Package Dunce Design for macOS: one universal (arm64 + x86_64) Dunce Design.app, shipped as a .dmg and a .tar.gz.
 #
 #   scripts/package-macos.sh <version> [arm64-bin-dir] [x86_64-bin-dir]
 #
-# Run on macOS (needs lipo, codesign, hdiutil; iconutil is used when present). Expects `desigma`,
-# `desigma-diff` and `desigma-mcp` already built in release mode for both targets. The bin dirs default to
+# Run on macOS (needs lipo, codesign, hdiutil; iconutil is used when present). Expects `dunce`,
+# `dunce-diff` and `dunce-mcp` already built in release mode for both targets. The bin dirs default to
 # target/aarch64-apple-darwin/release and target/x86_64-apple-darwin/release. Writes into dist/:
-#   Inkframe-<version>-macos.dmg             drag-to-Applications disk image (the main download)
-#   desigma-<version>-macos-universal.tar.gz Inkframe.app + licenses + README, for scripting
+#   Dunce-Design-<version>-macos.dmg             drag-to-Applications disk image (the main download)
+#   dunce-<version>-macos-universal.tar.gz Dunce Design.app + licenses + README, for scripting
 #   <file>.sha256                            checksum lines (CI merges them into SHA256SUMS)
 #
 # The app is ad-hoc signed (`codesign --sign -`). That is not a Developer ID signature, so Gatekeeper
 # still asks the user to confirm once (Open Anyway), but Apple Silicon no longer reports the app as
-# "damaged". Bundle identifier: io.github.dinesh175.inkframe.
+# "damaged". Bundle identifier: io.github.dinesh175.dunce-design.
 set -euo pipefail
 
 version=${1:?usage: package-macos.sh <version> [arm64-bin-dir] [x86_64-bin-dir]}
@@ -32,11 +32,11 @@ short_version=$version
 bundle_version=${version%%[-+]*}
 
 # 1. Universal binaries.
-app=$work/stage/Inkframe.app
+app="$work/stage/Dunce Design.app"
 macos_dir=$app/Contents/MacOS
 res_dir=$app/Contents/Resources
 mkdir -p "$macos_dir" "$res_dir"
-for bin in desigma desigma-diff desigma-mcp; do
+for bin in dunce dunce-diff dunce-mcp; do
   for d in "$arm_dir" "$x64_dir"; do
     [ -f "$d/$bin" ] || { echo "package-macos.sh: missing $d/$bin" >&2; exit 1; }
   done
@@ -46,12 +46,12 @@ for bin in desigma desigma-diff desigma-mcp; do
 done
 
 # 2. Icon: build the .icns from the committed iconset; fall back to the committed .icns.
-iconset=$root/assets/icon/desigma.iconset
+iconset=$root/assets/icon/dunce.iconset
 if command -v iconutil >/dev/null 2>&1; then
-  iconutil -c icns -o "$res_dir/desigma.icns" "$iconset"
+  iconutil -c icns -o "$res_dir/dunce.icns" "$iconset"
 else
-  echo "package-macos.sh: iconutil not found, using the committed assets/icon/desigma.icns" >&2
-  cp "$root/assets/icon/desigma.icns" "$res_dir/desigma.icns"
+  echo "package-macos.sh: iconutil not found, using the committed assets/icon/dunce.icns" >&2
+  cp "$root/assets/icon/dunce.icns" "$res_dir/dunce.icns"
 fi
 
 # 3. Info.plist from the template.
@@ -64,12 +64,12 @@ printf 'APPL????' > "$app/Contents/PkgInfo"
 
 # Keep embedded asset notices inside the app, including when installed from the DMG.
 mkdir -p "$res_dir/licenses"
-cp "$root/crates/desigma-fonts/assets/inter/OFL.txt" "$res_dir/licenses/Inter-OFL.txt"
-cp "$root/crates/desigma-app/assets/icons/lucide/LICENSE" "$res_dir/licenses/Lucide-LICENSE.txt"
+cp "$root/crates/dunce-fonts/assets/inter/OFL.txt" "$res_dir/licenses/Inter-OFL.txt"
+cp "$root/crates/dunce-app/assets/icons/lucide/LICENSE" "$res_dir/licenses/Lucide-LICENSE.txt"
 
 # 4. Ad-hoc sign. Sign the helper tool first, then the bundle.
-codesign --force --sign - "$macos_dir/desigma-diff"
-codesign --force --sign - "$macos_dir/desigma-mcp"
+codesign --force --sign - "$macos_dir/dunce-diff"
+codesign --force --sign - "$macos_dir/dunce-mcp"
 codesign --force --deep --sign - "$app"
 codesign --verify --deep --strict --verbose=2 "$app"
 
@@ -77,11 +77,11 @@ codesign --verify --deep --strict --verbose=2 "$app"
 stage=$work/stage
 ln -s /Applications "$stage/Applications"
 cp "$root/packaging/macos/Read me first.txt" "$stage/Read me first.txt"
-dmg=$dist/Inkframe-$version-macos.dmg
+dmg=$dist/Dunce-Design-$version-macos.dmg
 rm -f "$dmg"
 # hdiutil occasionally fails with "Resource busy" on CI runners; retry a few times.
 for attempt in 1 2 3; do
-  if hdiutil create -volname Inkframe -srcfolder "$stage" -ov -format UDZO "$dmg"; then
+  if hdiutil create -volname "Dunce Design" -srcfolder "$stage" -ov -format UDZO "$dmg"; then
     break
   fi
   [ "$attempt" = 3 ] && { echo "package-macos.sh: hdiutil failed" >&2; exit 1; }
@@ -89,10 +89,10 @@ for attempt in 1 2 3; do
 done
 
 # 6. Universal tar.gz for CLI and scripting use.
-name=desigma-$version-macos-universal
+name=dunce-$version-macos-universal
 tar_stage=$work/$name
 mkdir -p "$tar_stage"
-cp -R "$app" "$tar_stage/Inkframe.app"
+cp -R "$app" "$tar_stage/Dunce Design.app"
 cp LICENSE-MIT LICENSE-APACHE README.md "$tar_stage/"
 tarball=$dist/$name.tar.gz
 rm -f "$tarball"
