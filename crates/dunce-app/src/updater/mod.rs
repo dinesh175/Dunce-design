@@ -35,6 +35,8 @@ use std::time::Duration;
 
 /// Every Dunce Design release so far is a pre-release, so `/releases/latest` answers 404; list them instead.
 const RELEASES: &str = "https://api.github.com/repos/dinesh175/Dunce-design/releases?per_page=20";
+/// Where the releases of this app are published.
+const RELEASE_PAGES: &str = "https://github.com/dinesh175/Dunce-design";
 const MAX_LISTING: u64 = 2 << 20;
 /// Seconds after launch before the first automatic check, then between checks.
 const FIRST_CHECK: f64 = 5.0;
@@ -410,7 +412,7 @@ fn newest(json: &[u8], current: &str) -> Result<Option<Release>, String> {
         .filter(|(v, _)| *v > current)
         .max_by(|a, b| a.0.cmp(&b.0));
     Ok(best.map(|(version, r)| Release {
-        page: format!("{}/releases/tag/{}", crate::home::GITHUB_URL, r.tag_name),
+        page: format!("{}/releases/tag/{}", RELEASE_PAGES, r.tag_name),
         notes: whats_changed(r.body.as_deref().unwrap_or_default()),
         assets: r.assets.into_iter().map(|a| assets::Asset { name: a.name, url: a.browser_download_url, size: a.size }).collect(),
         version,

@@ -55,11 +55,14 @@ pub fn default_dir() -> PathBuf {
     dirs::runtime_dir().or_else(dirs::data_local_dir).unwrap_or_else(std::env::temp_dir).join(dunce_library::APP_DATA_DIR)
 }
 
+const JOIN: &str = "dunce://join/";
+const OPEN: &str = "dunce://open";
+
 /// A `dunce://join/...` link without control characters and of a sane length.
 pub fn valid_link(link: &str) -> bool {
     link.len() <= MAX_LINE - 32
-        && link.get(..13).is_some_and(|p| p.eq_ignore_ascii_case("dunce://join/"))
-        && link.len() > 15
+        && link.get(..JOIN.len()).is_some_and(|p| p.eq_ignore_ascii_case(JOIN))
+        && link.len() > JOIN.len()
         && !link.chars().any(char::is_control)
 }
 
@@ -70,10 +73,10 @@ pub fn is_open_link(link: &str) -> bool {
     if link.len() > MAX_LINE || link.chars().any(char::is_control) {
         return false;
     }
-    if !link.get(..12).is_some_and(|p| p.eq_ignore_ascii_case("dunce://open")) {
+    if !link.get(..OPEN.len()).is_some_and(|p| p.eq_ignore_ascii_case(OPEN)) {
         return false;
     }
-    let rest = &link[14..];
+    let rest = &link[OPEN.len()..];
     rest.is_empty() || rest.starts_with('#') || rest.starts_with('?')
 }
 

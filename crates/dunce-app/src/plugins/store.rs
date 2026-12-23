@@ -90,7 +90,7 @@ pub fn validate_url(input: &str) -> Result<String, String> {
         _ => return Err(format!("Install a native manifest from https://github.com/{REPOSITORY}. Figma Community plugins are not supported.")),
     };
     if native[0] != "deepfounder-ai"
-        || native[1] != "dunce-plugins"
+        || native[1] != "desigma-plugins"
         || native[3] != "plugins"
         || native[5] != "manifest.json"
         || !safe_part(native[2])
